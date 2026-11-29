@@ -1,0 +1,51 @@
+/** Formatação de datas e percentuais — sempre pt-BR e fuso America/Sao_Paulo. */
+
+import { MINUS } from "./money";
+
+export const TIMEZONE = "America/Sao_Paulo";
+export const LOCALE = "pt-BR";
+
+const dataFmt = new Intl.DateTimeFormat(LOCALE, { timeZone: TIMEZONE, day: "2-digit", month: "2-digit", year: "numeric" });
+const dataHoraFmt = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: TIMEZONE, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
+});
+const horaFmt = new Intl.DateTimeFormat(LOCALE, { timeZone: TIMEZONE, hour: "2-digit", minute: "2-digit" });
+const mesFmt = new Intl.DateTimeFormat(LOCALE, { timeZone: "UTC", month: "long", year: "numeric" });
+const mesCurtoFmt = new Intl.DateTimeFormat(LOCALE, { timeZone: "UTC", month: "long" });
+
+type DateInput = Date | string | number;
+const toDate = (d: DateInput) => (d instanceof Date ? d : new Date(d));
+
+export const formatData = (d: DateInput) => dataFmt.format(toDate(d));
+export const formatDataHora = (d: DateInput) => dataHoraFmt.format(toDate(d));
+export const formatHora = (d: DateInput) => horaFmt.format(toDate(d));
+
+/** "2026-11" → "novembro de 2026" */
+export function formatMes(anoMes: string, { comAno = true } = {}): string {
+  const [ano, mes] = anoMes.split("-").map(Number);
+  const d = new Date(Date.UTC(ano, mes - 1, 1));
+  return (comAno ? mesFmt : mesCurtoFmt).format(d);
+}
+
+export const capitalizar = (s: string) => s.charAt(0).toLocaleUpperCase(LOCALE) + s.slice(1);
+
+const pctFmt = new Intl.NumberFormat(LOCALE, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const intFmt = new Intl.NumberFormat(LOCALE);
+
+/** 0.123 → "12,3%"; negativos com "−". */
+export function formatPercent(fracao: number): string {
+  const body = pctFmt.format(Math.abs(fracao));
+  return fracao < 0 ? `${MINUS}${body}` : body;
+}
+
+export const formatInteiro = (n: number) => intFmt.format(n);
+
+export type Direcao = "up" | "down" | "flat";
+
+/** Variação relativa entre períodos. pct null quando não há base de comparação. */
+export function variacao(atual: number, anterior: number): { pct: number | null; direcao: Direcao } {
+  if (anterior === 0) return { pct: null, direcao: atual > 0 ? "up" : atual < 0 ? "down" : "flat" };
+  const pct = (atual - anterior) / Math.abs(anterior);
+  const direcao: Direcao = Math.abs(pct) < 0.0005 ? "flat" : pct > 0 ? "up" : "down";
+  return { pct, direcao };
+}

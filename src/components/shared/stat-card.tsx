@@ -1,0 +1,29 @@
+import { cn } from "@/lib/utils";
+
+/** Cartão de indicador: rótulo, número grande, comparação e nota. */
+export function StatCard({
+  label,
+  value,
+  delta,
+  hint,
+  className,
+}: {
+  label: string;
+  value: React.ReactNode;
+  delta?: React.ReactNode;
+  hint?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-4 shadow-card", className)}>
+      <span className="text-[13px] text-muted-foreground">{label}</span>
+      <span className="num text-xl leading-none font-semibold tracking-tight sm:text-2xl xl:text-[28px]">{value}</span>
+      {(delta || hint) && (
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+          {delta}
+          {hint}
+        </span>
+      )}
+    </div>
+  );
+}

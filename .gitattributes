@@ -1,0 +1,6 @@
+# Final de linha LF em todo o repositório (Vercel e Supabase rodam em Linux).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary

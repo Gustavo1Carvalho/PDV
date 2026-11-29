@@ -30,8 +30,18 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files — NUNCA versionar chaves. Só o modelo sem valores vai para o git.
 .env*
+!.env.example
+
+# playwright
+/test-results/
+/playwright-report/
+/playwright/.cache/
+
+# supabase cli
+/supabase/.temp/
+/supabase/.branches/
 
 # vercel
 .vercel
