@@ -36,6 +36,46 @@ isOneToOne: false
       referencedColumns: ["loja_id","id"]
     }
                   ]
+                },"caixa_movimentos": {
+                  Row: {
+                    "caixa_id": string,"created_at": string,"criado_por": string,"id": string,"loja_id": string,"motivo": string | null,"tipo": Database["public"]['Enums']["tipo_movimento"],"valor_centavos": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "caixa_id": string,"created_at"?: string,"criado_por": string,"id"?: string,"loja_id": string,"motivo"?: string | null,"tipo": Database["public"]['Enums']["tipo_movimento"],"valor_centavos": number
+                  }
+                  Update: {
+                    "caixa_id"?: string,"created_at"?: string,"criado_por"?: string,"id"?: string,"loja_id"?: string,"motivo"?: string | null,"tipo"?: Database["public"]['Enums']["tipo_movimento"],"valor_centavos"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "caixa_movimentos_loja_id_caixa_id_fkey"
+      columns: ["loja_id","caixa_id"]
+isOneToOne: false
+      referencedRelation: "caixas"
+      referencedColumns: ["loja_id","id"]
+    }
+                  ]
+                },"caixas": {
+                  Row: {
+                    "aberto_em": string,"contado_centavos": number | null,"diferenca_centavos": number | null,"esperado_centavos": number | null,"fechado_em": string | null,"fechado_por": string | null,"fundo_centavos": number,"id": string,"loja_id": string,"numero": number,"observacao": string | null,"operador_id": string,"resumo": Json | null,"status": Database["public"]['Enums']["status_caixa"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "aberto_em"?: string,"contado_centavos"?: number | null,"diferenca_centavos"?: number | null,"esperado_centavos"?: number | null,"fechado_em"?: string | null,"fechado_por"?: string | null,"fundo_centavos": number,"id"?: string,"loja_id": string,"numero": number,"observacao"?: string | null,"operador_id": string,"resumo"?: Json | null,"status"?: Database["public"]['Enums']["status_caixa"]
+                  }
+                  Update: {
+                    "aberto_em"?: string,"contado_centavos"?: number | null,"diferenca_centavos"?: number | null,"esperado_centavos"?: number | null,"fechado_em"?: string | null,"fechado_por"?: string | null,"fundo_centavos"?: number,"id"?: string,"loja_id"?: string,"numero"?: number,"observacao"?: string | null,"operador_id"?: string,"resumo"?: Json | null,"status"?: Database["public"]['Enums']["status_caixa"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "caixas_loja_id_fkey"
+      columns: ["loja_id"]
+isOneToOne: false
+      referencedRelation: "lojas"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"categorias": {
                   Row: {
                     "created_at": string,"id": string,"loja_id": string,"nome": string,"ordem": number
@@ -70,6 +110,26 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "clientes_loja_id_fkey"
+      columns: ["loja_id"]
+isOneToOne: false
+      referencedRelation: "lojas"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"contadores": {
+                  Row: {
+                    "chave": string,"loja_id": string,"valor": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "chave": string,"loja_id": string,"valor"?: number
+                  }
+                  Update: {
+                    "chave"?: string,"loja_id"?: string,"valor"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "contadores_loja_id_fkey"
       columns: ["loja_id"]
 isOneToOne: false
       referencedRelation: "lojas"
@@ -118,14 +178,14 @@ isOneToOne: false
                   ]
                 },"lojas": {
                   Row: {
-                    "cnpj": string | null,"created_at": string,"criada_por": string | null,"id": string,"nome": string,"segmento": Database["public"]['Enums']["segmento"],"status": Database["public"]['Enums']["status_assinatura"],"telefone": string | null,"teste_ate": string,"updated_at": string,"venda_sem_estoque": Database["public"]['Enums']["politica_estoque"]
+                    "cnpj": string | null,"created_at": string,"criada_por": string | null,"desconto_max_operador": number,"id": string,"nome": string,"segmento": Database["public"]['Enums']["segmento"],"status": Database["public"]['Enums']["status_assinatura"],"telefone": string | null,"teste_ate": string,"updated_at": string,"venda_sem_estoque": Database["public"]['Enums']["politica_estoque"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "cnpj"?: string | null,"created_at"?: string,"criada_por"?: string | null,"id"?: string,"nome": string,"segmento": Database["public"]['Enums']["segmento"],"status"?: Database["public"]['Enums']["status_assinatura"],"telefone"?: string | null,"teste_ate"?: string,"updated_at"?: string,"venda_sem_estoque"?: Database["public"]['Enums']["politica_estoque"]
+                    "cnpj"?: string | null,"created_at"?: string,"criada_por"?: string | null,"desconto_max_operador"?: number,"id"?: string,"nome": string,"segmento": Database["public"]['Enums']["segmento"],"status"?: Database["public"]['Enums']["status_assinatura"],"telefone"?: string | null,"teste_ate"?: string,"updated_at"?: string,"venda_sem_estoque"?: Database["public"]['Enums']["politica_estoque"]
                   }
                   Update: {
-                    "cnpj"?: string | null,"created_at"?: string,"criada_por"?: string | null,"id"?: string,"nome"?: string,"segmento"?: Database["public"]['Enums']["segmento"],"status"?: Database["public"]['Enums']["status_assinatura"],"telefone"?: string | null,"teste_ate"?: string,"updated_at"?: string,"venda_sem_estoque"?: Database["public"]['Enums']["politica_estoque"]
+                    "cnpj"?: string | null,"created_at"?: string,"criada_por"?: string | null,"desconto_max_operador"?: number,"id"?: string,"nome"?: string,"segmento"?: Database["public"]['Enums']["segmento"],"status"?: Database["public"]['Enums']["status_assinatura"],"telefone"?: string | null,"teste_ate"?: string,"updated_at"?: string,"venda_sem_estoque"?: Database["public"]['Enums']["politica_estoque"]
                   }
                   Relationships: [
                     
@@ -250,17 +310,189 @@ isOneToOne: false
       referencedColumns: ["loja_id","id"]
     }
                   ]
+                },"venda_item_custos": {
+                  Row: {
+                    "custo_unitario_centavos": number,"item_id": string,"loja_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "custo_unitario_centavos": number,"item_id": string,"loja_id": string
+                  }
+                  Update: {
+                    "custo_unitario_centavos"?: number,"item_id"?: string,"loja_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "venda_item_custos_loja_id_item_id_fkey"
+      columns: ["loja_id","item_id"]
+isOneToOne: false
+      referencedRelation: "venda_itens"
+      referencedColumns: ["loja_id","id"]
+    }
+                  ]
+                },"venda_itens": {
+                  Row: {
+                    "bico_id": string | null,"combustivel": boolean,"id": string,"loja_id": string,"modo": string,"nome": string,"preco_unitario_centavos": number,"produto_id": string | null,"quantidade": number,"quantidade_base": number,"tanque_id": string | null,"total_centavos": number,"unidade": Database["public"]['Enums']["unidade"],"unidades_caixa": number | null,"venda_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bico_id"?: string | null,"combustivel"?: boolean,"id"?: string,"loja_id": string,"modo"?: string,"nome": string,"preco_unitario_centavos": number,"produto_id"?: string | null,"quantidade": number,"quantidade_base": number,"tanque_id"?: string | null,"total_centavos": number,"unidade": Database["public"]['Enums']["unidade"],"unidades_caixa"?: number | null,"venda_id": string
+                  }
+                  Update: {
+                    "bico_id"?: string | null,"combustivel"?: boolean,"id"?: string,"loja_id"?: string,"modo"?: string,"nome"?: string,"preco_unitario_centavos"?: number,"produto_id"?: string | null,"quantidade"?: number,"quantidade_base"?: number,"tanque_id"?: string | null,"total_centavos"?: number,"unidade"?: Database["public"]['Enums']["unidade"],"unidades_caixa"?: number | null,"venda_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "venda_itens_bico_id_fkey"
+      columns: ["bico_id"]
+isOneToOne: false
+      referencedRelation: "bicos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "venda_itens_loja_id_produto_id_fkey"
+      columns: ["loja_id","produto_id"]
+isOneToOne: false
+      referencedRelation: "produtos"
+      referencedColumns: ["loja_id","id"]
+    },{
+      foreignKeyName: "venda_itens_loja_id_tanque_id_fkey"
+      columns: ["loja_id","tanque_id"]
+isOneToOne: false
+      referencedRelation: "tanques"
+      referencedColumns: ["loja_id","id"]
+    },{
+      foreignKeyName: "venda_itens_loja_id_venda_id_fkey"
+      columns: ["loja_id","venda_id"]
+isOneToOne: false
+      referencedRelation: "vendas"
+      referencedColumns: ["loja_id","id"]
+    }
+                  ]
+                },"venda_pagamentos": {
+                  Row: {
+                    "forma": Database["public"]['Enums']["forma_pagamento"],"id": string,"loja_id": string,"recebido_centavos": number,"troco_centavos": number,"valor_centavos": number,"venda_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "forma": Database["public"]['Enums']["forma_pagamento"],"id"?: string,"loja_id": string,"recebido_centavos": number,"troco_centavos"?: number,"valor_centavos": number,"venda_id": string
+                  }
+                  Update: {
+                    "forma"?: Database["public"]['Enums']["forma_pagamento"],"id"?: string,"loja_id"?: string,"recebido_centavos"?: number,"troco_centavos"?: number,"valor_centavos"?: number,"venda_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "venda_pagamentos_loja_id_venda_id_fkey"
+      columns: ["loja_id","venda_id"]
+isOneToOne: false
+      referencedRelation: "vendas"
+      referencedColumns: ["loja_id","id"]
+    }
+                  ]
+                },"vendas": {
+                  Row: {
+                    "caixa_id": string,"cancelada_em": string | null,"cancelada_por": string | null,"chave_idempotencia": string,"cliente_id": string | null,"created_at": string,"desconto_centavos": number,"endereco_entrega": string | null,"entrega": boolean,"funcionario_id": string | null,"id": string,"loja_id": string,"motivo_cancelamento": string | null,"numero": number,"operador_id": string,"status": Database["public"]['Enums']["status_venda"],"subtotal_centavos": number,"taxa_entrega_centavos": number,"total_centavos": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "caixa_id": string,"cancelada_em"?: string | null,"cancelada_por"?: string | null,"chave_idempotencia": string,"cliente_id"?: string | null,"created_at"?: string,"desconto_centavos"?: number,"endereco_entrega"?: string | null,"entrega"?: boolean,"funcionario_id"?: string | null,"id"?: string,"loja_id": string,"motivo_cancelamento"?: string | null,"numero": number,"operador_id": string,"status"?: Database["public"]['Enums']["status_venda"],"subtotal_centavos": number,"taxa_entrega_centavos"?: number,"total_centavos": number
+                  }
+                  Update: {
+                    "caixa_id"?: string,"cancelada_em"?: string | null,"cancelada_por"?: string | null,"chave_idempotencia"?: string,"cliente_id"?: string | null,"created_at"?: string,"desconto_centavos"?: number,"endereco_entrega"?: string | null,"entrega"?: boolean,"funcionario_id"?: string | null,"id"?: string,"loja_id"?: string,"motivo_cancelamento"?: string | null,"numero"?: number,"operador_id"?: string,"status"?: Database["public"]['Enums']["status_venda"],"subtotal_centavos"?: number,"taxa_entrega_centavos"?: number,"total_centavos"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "vendas_loja_id_caixa_id_fkey"
+      columns: ["loja_id","caixa_id"]
+isOneToOne: false
+      referencedRelation: "caixas"
+      referencedColumns: ["loja_id","id"]
+    },{
+      foreignKeyName: "vendas_loja_id_cliente_id_fkey"
+      columns: ["loja_id","cliente_id"]
+isOneToOne: false
+      referencedRelation: "clientes"
+      referencedColumns: ["loja_id","id"]
+    },{
+      foreignKeyName: "vendas_loja_id_fkey"
+      columns: ["loja_id"]
+isOneToOne: false
+      referencedRelation: "lojas"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "vendas_loja_id_funcionario_id_fkey"
+      columns: ["loja_id","funcionario_id"]
+isOneToOne: false
+      referencedRelation: "funcionarios"
+      referencedColumns: ["loja_id","id"]
+    }
+                  ]
                 }
           }
           Views: {
             [_ in never]: never
           }
           Functions: {
-            "criar_loja":
+            "_caixa_autorizado":
+{ Args: { "p_caixa": string }; Returns: {
+              "aberto_em": string,
+"contado_centavos": number | null,
+"diferenca_centavos": number | null,
+"esperado_centavos": number | null,
+"fechado_em": string | null,
+"fechado_por": string | null,
+"fundo_centavos": number,
+"id": string,
+"loja_id": string,
+"numero": number,
+"observacao": string | null,
+"operador_id": string,
+"resumo": Json | null,
+"status": Database["public"]['Enums']["status_caixa"]
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "caixas"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"_exigir_loja_operante":
+{ Args: { "p_loja": string }; Returns: {
+              "cnpj": string | null,
+"created_at": string,
+"criada_por": string | null,
+"desconto_max_operador": number,
+"id": string,
+"nome": string,
+"segmento": Database["public"]['Enums']["segmento"],
+"status": Database["public"]['Enums']["status_assinatura"],
+"telefone": string | null,
+"teste_ate": string,
+"updated_at": string,
+"venda_sem_estoque": Database["public"]['Enums']["politica_estoque"]
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "lojas"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"_resumo_caixa":
+{ Args: { "p_caixa": string }; Returns: Json
+                           },
+"abrir_caixa":
+{ Args: { "p_fundo_centavos": number,"p_loja": string }; Returns: string
+                           },
+"criar_loja":
 { Args: { "p_cnpj"?: string,"p_nome": string,"p_segmento": Database["public"]['Enums']["segmento"],"p_telefone"?: string }; Returns: string
                            },
 "eh_saas_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"fechar_caixa":
+{ Args: { "p_caixa": string,"p_contado_centavos": number,"p_observacao"?: string }; Returns: Json
+                           },
+"finalizar_venda":
+{ Args: { "p_venda": Json }; Returns: Json
                            },
 "meu_papel":
 { Args: { "p_loja": string }; Returns: Database["public"]['Enums']["papel"]
@@ -268,12 +500,21 @@ isOneToOne: false
 "minhas_lojas":
 { Args: { "p_minimo"?: Database["public"]['Enums']["papel"] }; Returns: string[]
                            },
+"movimentar_caixa":
+{ Args: { "p_caixa": string,"p_motivo"?: string,"p_tipo": Database["public"]['Enums']["tipo_movimento"],"p_valor_centavos": number }; Returns: string
+                           },
+"proximo_numero":
+{ Args: { "p_chave": string,"p_loja": string }; Returns: number
+                           },
+"resumo_caixa":
+{ Args: { "p_caixa": string }; Returns: Json
+                           },
 "semear_catalogo":
 { Args: { "p_loja": string,"p_segmento": Database["public"]['Enums']["segmento"] }; Returns: undefined
                            }
           }
           Enums: {
-            "funcao_funcionario": "operador"|"frentista"|"vendedor"|"entregador","papel": "operador"|"gerente"|"dono","politica_estoque": "avisar"|"bloquear","segmento": "comercio"|"posto"|"distribuidora","status_assinatura": "teste"|"ativa"|"atrasada"|"bloqueada"|"cancelada","unidade": "UN"|"KG"|"L"
+            "forma_pagamento": "pix"|"dinheiro"|"debito"|"credito"|"prazo","funcao_funcionario": "operador"|"frentista"|"vendedor"|"entregador","papel": "operador"|"gerente"|"dono","politica_estoque": "avisar"|"bloquear","segmento": "comercio"|"posto"|"distribuidora","status_assinatura": "teste"|"ativa"|"atrasada"|"bloqueada"|"cancelada","status_caixa": "aberto"|"fechado","status_venda": "concluida"|"cancelada","tipo_movimento": "sangria"|"suprimento","unidade": "UN"|"KG"|"L"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -389,7 +630,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "funcao_funcionario": ["operador", "frentista", "vendedor", "entregador"],"papel": ["operador", "gerente", "dono"],"politica_estoque": ["avisar", "bloquear"],"segmento": ["comercio", "posto", "distribuidora"],"status_assinatura": ["teste", "ativa", "atrasada", "bloqueada", "cancelada"],"unidade": ["UN", "KG", "L"]
+            "forma_pagamento": ["pix", "dinheiro", "debito", "credito", "prazo"],"funcao_funcionario": ["operador", "frentista", "vendedor", "entregador"],"papel": ["operador", "gerente", "dono"],"politica_estoque": ["avisar", "bloquear"],"segmento": ["comercio", "posto", "distribuidora"],"status_assinatura": ["teste", "ativa", "atrasada", "bloqueada", "cancelada"],"status_caixa": ["aberto", "fechado"],"status_venda": ["concluida", "cancelada"],"tipo_movimento": ["sangria", "suprimento"],"unidade": ["UN", "KG", "L"]
           }
         }
 } as const

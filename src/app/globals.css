@@ -239,6 +239,42 @@
   }
 }
 
+/* Impressão do cupom não fiscal (impressora térmica 58 ou 80 mm pelo navegador).
+   Só vale enquanto .imprimindo-cupom estiver no <html>. O tamanho do papel vem
+   do driver da impressora (bobina); aqui só a largura útil do texto. */
+@media print {
+  html.imprimindo-cupom body * {
+    visibility: hidden !important;
+  }
+  html.imprimindo-cupom .cupom-papel,
+  html.imprimindo-cupom .cupom-papel * {
+    visibility: visible !important;
+  }
+  html.imprimindo-cupom .cupom-papel {
+    position: absolute;
+    inset: 0 auto auto 0;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: #fff !important;
+    color: #000 !important;
+  }
+  html.imprimindo-cupom.cupom-80 .cupom-papel {
+    width: 72mm;
+    font-size: 11px;
+  }
+  html.imprimindo-cupom.cupom-58 .cupom-papel {
+    width: 48mm;
+    font-size: 9.5px;
+  }
+  @page {
+    margin: 2mm;
+  }
+}
+
 @utility num {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";

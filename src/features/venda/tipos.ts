@@ -1,0 +1,44 @@
+import type { Enums } from "@/types/database";
+
+export type Papel = Enums<"papel">;
+export type Segmento = Enums<"segmento">;
+
+/** Produto como a tela de venda precisa (valores em centavos, quantidades em milésimos). */
+export type ProdutoVenda = {
+  id: string;
+  nome: string;
+  codigoBarras: string | null;
+  unidade: "UN" | "KG" | "L";
+  preco: number;
+  estoque: number;
+  estoqueMinimo: number;
+  controlaEstoque: boolean;
+  combustivel: boolean;
+  unidadesCaixa: number | null;
+  precoCaixa: number | null;
+  categoriaId: string | null;
+};
+
+export type Categoria = { id: string; nome: string };
+
+/** Posto: um bico ligado a um tanque de um combustível. */
+export type BicoVenda = {
+  id: string;
+  numero: number;
+  produtoId: string;
+  tanqueEstoque: number; // milésimos de litro
+  tanqueCapacidade: number; // milésimos de litro
+};
+
+export type Funcionario = { id: string; nome: string; funcao: Enums<"funcao_funcionario"> };
+
+export type ConfigVenda = {
+  lojaId: string;
+  segmento: Segmento;
+  papel: Papel;
+  vendaSemEstoque: "avisar" | "bloquear";
+  descontoMaxOperador: number; // fração (0.05 = 5%)
+  rotuloFuncionario: string;
+};
+
+export type ClienteResumo = { id: string; nome: string; telefone: string | null; endereco: string | null };
