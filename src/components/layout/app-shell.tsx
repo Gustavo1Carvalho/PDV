@@ -2,15 +2,26 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useHotkey } from "@/hooks/use-hotkey";
 import { useCallback, useSyncExternalStore } from "react";
-import { ChevronsUpDownIcon, MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
+import { CheckIcon, ChevronsUpDownIcon, LogOutIcon, MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Kbd } from "@/components/shared/kbd";
 import { Logo, LogoMark } from "@/components/shared/logo";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { sair } from "@/features/auth/actions";
+import { trocarLoja } from "@/features/lojas/actions";
+import { useHotkey } from "@/hooks/use-hotkey";
 import { cn } from "@/lib/utils";
 import { isAtivo, NAV_PRINCIPAL, NAV_SECUNDARIA, type NavItem } from "./nav";
 
@@ -44,9 +55,15 @@ function useSidebarRecolhida() {
   return [recolhida, alternar] as const;
 }
 
-export type LojaResumo = { nome: string; segmento: string; caixaAberto: boolean; operador: string };
+const PAPEL_NOME = { dono: "Dono", gerente: "Gerente", operador: "Operador" } as const;
 
-export function AppShell({ loja, children }: { loja: LojaResumo; children: React.ReactNode }) {
+export type ShellDados = {
+  loja: { id: string; nome: string; segmentoNome: string; diasDeTeste: number | null };
+  lojas: { id: string; nome: string; segmentoNome: string }[];
+  usuario: { nome: string; email: string; papel: keyof typeof PAPEL_NOME };
+};
+
+export function AppShell({ dados, children }: { dados: ShellDados; children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [recolhida, alternar] = useSidebarRecolhida();
@@ -59,7 +76,6 @@ export function AppShell({ loja, children }: { loja: LojaResumo; children: React
     <div className="flex min-h-dvh">
       {/* Barra lateral — desktop/tablet horizontal */}
       <aside
-        data-recolhida={recolhida || undefined}
         className={cn(
           "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:flex",
           recolhida ? "w-[68px]" : "w-60",
@@ -70,7 +86,7 @@ export function AppShell({ loja, children }: { loja: LojaResumo; children: React
         </div>
 
         <div className={cn("px-3 pb-2", recolhida && "px-2")}>
-          <LojaSwitcher loja={loja} recolhida={recolhida} />
+          <LojaSwitcher dados={dados} recolhida={recolhida} />
         </div>
 
         <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 py-2" aria-label="Principal">
@@ -103,7 +119,7 @@ export function AppShell({ loja, children }: { loja: LojaResumo; children: React
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar loja={loja} />
+        <TopBar dados={dados} />
         <main className="flex-1 px-4 pt-6 pb-28 sm:px-6 md:pb-10 lg:px-10">{children}</main>
       </div>
 
@@ -137,32 +153,57 @@ function SidebarLink({ item, ativo, recolhida }: { item: NavItem; ativo: boolean
   );
 }
 
-function LojaSwitcher({ loja, recolhida }: { loja: LojaResumo; recolhida: boolean }) {
+function LojaSwitcher({ dados, recolhida }: { dados: ShellDados; recolhida: boolean }) {
+  const { loja, lojas } = dados;
   const inicial = loja.nome.charAt(0).toUpperCase();
   return (
-    <button
-      type="button"
-      className={cn(
-        "flex w-full items-center gap-2.5 rounded-lg border border-sidebar-border bg-card p-2 text-left shadow-card transition-colors hover:border-foreground/15",
-        recolhida && "justify-center border-transparent bg-transparent p-1 shadow-none",
-      )}
-      aria-label={`Loja: ${loja.nome}`}
-    >
-      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-secondary text-xs font-semibold">{inicial}</span>
-      {!recolhida && (
-        <>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-[13px] leading-tight font-medium">{loja.nome}</span>
-            <span className="truncate text-[11px] text-muted-foreground">{loja.segmento}</span>
-          </span>
-          <ChevronsUpDownIcon className="size-3.5 text-muted-foreground" />
-        </>
-      )}
-    </button>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className={cn(
+          "flex w-full items-center gap-2.5 rounded-lg border border-sidebar-border bg-card p-2 text-left shadow-card transition-colors outline-none hover:border-foreground/15 focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+          recolhida && "justify-center border-transparent bg-transparent p-1 shadow-none",
+        )}
+        aria-label={`Loja: ${loja.nome}. Trocar de loja`}
+      >
+        <span className="grid size-7 shrink-0 place-items-center rounded-md bg-secondary text-xs font-semibold">{inicial}</span>
+        {!recolhida && (
+          <>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-[13px] leading-tight font-medium">{loja.nome}</span>
+              <span className="truncate text-[11px] text-muted-foreground">{loja.segmentoNome}</span>
+            </span>
+            <ChevronsUpDownIcon className="size-3.5 text-muted-foreground" />
+          </>
+        )}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-60">
+        <DropdownMenuLabel>Suas lojas</DropdownMenuLabel>
+        {lojas.map((l) => (
+          <DropdownMenuItem key={l.id} asChild>
+            <form action={trocarLoja.bind(null, l.id)} className="w-full">
+              <button type="submit" className="flex w-full items-center gap-2 text-left">
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate">{l.nome}</span>
+                  <span className="truncate text-xs text-muted-foreground">{l.segmentoNome}</span>
+                </span>
+                {l.id === loja.id && <CheckIcon className="size-4 text-brand" />}
+              </button>
+            </form>
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href="/onboarding">
+            <PlusIcon /> Criar outra loja
+          </Link>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
-function TopBar({ loja }: { loja: LojaResumo }) {
+function TopBar({ dados }: { dados: ShellDados }) {
+  const { loja, usuario } = dados;
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background/85 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70 sm:px-6 lg:px-10">
       <span className="md:hidden">
@@ -171,27 +212,44 @@ function TopBar({ loja }: { loja: LojaResumo }) {
       <span className="truncate text-sm font-medium md:hidden">{loja.nome}</span>
 
       <div className="ml-auto flex items-center gap-2 sm:gap-3">
-        <span
-          className={cn(
-            "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium",
-            loja.caixaAberto ? "text-foreground" : "text-muted-foreground",
-          )}
-        >
-          <span className={cn("size-1.5 rounded-full", loja.caixaAberto ? "bg-positive" : "bg-muted-foreground")} />
-          {loja.caixaAberto ? "Caixa aberto" : "Caixa fechado"}
-        </span>
+        {loja.diasDeTeste !== null && (
+          <span className="hidden h-7 items-center rounded-full border px-2.5 text-xs text-muted-foreground sm:inline-flex">
+            Teste grátis ·{" "}
+            <span className="num ml-1 font-medium text-foreground">
+              {loja.diasDeTeste <= 0 ? "termina hoje" : `${loja.diasDeTeste} ${loja.diasDeTeste === 1 ? "dia" : "dias"}`}
+            </span>
+          </span>
+        )}
         <Button asChild size="sm" className="hidden sm:inline-flex">
           <Link href="/vender">
             Nova venda <Kbd>F2</Kbd>
           </Link>
         </Button>
-        <span
-          className="grid size-8 place-items-center rounded-full bg-secondary text-xs font-semibold"
-          title={loja.operador}
-          aria-label={`Usuário: ${loja.operador}`}
-        >
-          {loja.operador.charAt(0)}
-        </span>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            className="grid size-8 place-items-center rounded-full bg-secondary text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
+            aria-label={`Conta de ${usuario.nome}`}
+          >
+            {usuario.nome.charAt(0).toUpperCase()}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-64">
+            <DropdownMenuLabel className="flex flex-col gap-1 font-normal">
+              <span className="flex items-center justify-between gap-2">
+                <span className="truncate font-medium text-foreground">{usuario.nome}</span>
+                <Badge variant="secondary">{PAPEL_NOME[usuario.papel]}</Badge>
+              </span>
+              <span className="truncate text-xs text-muted-foreground">{usuario.email}</span>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <form action={sair} className="w-full">
+                <button type="submit" className="flex w-full items-center gap-2">
+                  <LogOutIcon className="size-4" /> Sair
+                </button>
+              </form>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </header>
   );
@@ -216,6 +274,7 @@ function BottomNav({ pathname }: { pathname: string }) {
               <Link
                 href={item.href}
                 aria-current={ativo ? "page" : undefined}
+                aria-label={destaque ? item.label : undefined}
                 className={cn(
                   "flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground",
                   ativo && "text-foreground",

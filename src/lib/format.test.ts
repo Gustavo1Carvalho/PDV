@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDataHora, formatMes, formatPercent, variacao } from "./format";
+import { diasRestantes, formatDataHora, formatMes, formatPercent, variacao } from "./format";
 import { MINUS } from "./money";
 
 describe("datas em America/Sao_Paulo", () => {
@@ -11,6 +11,15 @@ describe("datas em America/Sao_Paulo", () => {
   it("nome do mês", () => {
     expect(formatMes("2026-11")).toBe("novembro de 2026");
     expect(formatMes("2026-01", { comAno: false })).toBe("janeiro");
+  });
+});
+
+describe("diasRestantes", () => {
+  const agora = Date.parse("2026-11-29T12:00:00Z");
+  it("arredonda para cima e não fica negativo", () => {
+    expect(diasRestantes("2026-12-13T12:00:00Z", agora)).toBe(14);
+    expect(diasRestantes("2026-11-29T13:00:00Z", agora)).toBe(1);
+    expect(diasRestantes("2026-11-28T12:00:00Z", agora)).toBe(0);
   });
 });
 

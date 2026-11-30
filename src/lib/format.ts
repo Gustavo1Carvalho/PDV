@@ -40,6 +40,11 @@ export function formatPercent(fracao: number): string {
 
 export const formatInteiro = (n: number) => intFmt.format(n);
 
+/** Dias inteiros que faltam até `fim` (arredonda para cima; nunca negativo). */
+export function diasRestantes(fim: DateInput, agora: number = Date.now()): number {
+  return Math.max(0, Math.ceil((toDate(fim).getTime() - agora) / 86_400_000));
+}
+
 export type Direcao = "up" | "down" | "flat";
 
 /** Variação relativa entre períodos. pct null quando não há base de comparação. */

@@ -1,0 +1,98 @@
+import "server-only";
+import { cache } from "react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { diasRestantes } from "@/lib/format";
+import type { Enums, Tables } from "@/types/database";
+
+/**
+ * Camada de acesso (DAL): ÚNICO lugar que lê a sessão. Tudo que depende do
+ * usuário passa por aqui. As funções usam React.cache, então ler o contexto
+ * em vários componentes da mesma requisição custa uma consulta só.
+ * Como leem cookies, só podem rodar dentro de <Suspense>, Server Actions ou Route Handlers.
+ */
+
+export const COOKIE_LOJA = "balcao_loja";
+
+export type Papel = Enums<"papel">;
+const ORDEM: Record<Papel, number> = { operador: 0, gerente: 1, dono: 2 };
+export const temPapel = (papel: Papel, minimo: Papel) => ORDEM[papel] >= ORDEM[minimo];
+
+export type Usuario = { id: string; email: string };
+
+/** Usuário logado, com o JWT verificado (getClaims), ou null. */
+export const getUsuario = cache(async (): Promise<Usuario | null> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getClaims();
+  const sub = data?.claims?.sub;
+  if (error || !sub) return null;
+  return { id: sub, email: String(data.claims.email ?? "") };
+});
+
+export async function exigirUsuario(): Promise<Usuario> {
+  const usuario = await getUsuario();
+  if (!usuario) redirect("/entrar");
+  return usuario;
+}
+
+export type LojaDoUsuario = Pick<Tables<"lojas">, "id" | "nome" | "segmento" | "status" | "teste_ate"> & {
+  papel: Papel;
+  /** dias que faltam do teste grátis (null fora do teste) */
+  diasDeTeste: number | null;
+};
+
+export type Contexto = {
+  usuario: Usuario;
+  nome: string;
+  lojas: LojaDoUsuario[];
+  loja: LojaDoUsuario | null;
+};
+
+/** Usuário + lojas em que é membro + loja ativa (cookie, ou a primeira). */
+export const getContexto = cache(async (): Promise<Contexto> => {
+  const usuario = await exigirUsuario();
+  const supabase = await createClient();
+
+  const [membros, perfil, cookieStore] = await Promise.all([
+    supabase
+      .from("membros")
+      .select("papel, lojas(id, nome, segmento, status, teste_ate)")
+      .eq("user_id", usuario.id)
+      .eq("ativo", true),
+    supabase.from("perfis").select("nome").eq("id", usuario.id).maybeSingle(),
+    cookies(),
+  ]);
+  if (membros.error) throw new Error(`Não foi possível carregar suas lojas: ${membros.error.message}`);
+
+  const lojas: LojaDoUsuario[] = (membros.data ?? [])
+    .flatMap((m) =>
+      m.lojas
+        ? [{ ...m.lojas, papel: m.papel, diasDeTeste: m.lojas.status === "teste" ? diasRestantes(m.lojas.teste_ate) : null }]
+        : [],
+    )
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+
+  const preferida = cookieStore.get(COOKIE_LOJA)?.value;
+  const loja = lojas.find((l) => l.id === preferida) ?? lojas[0] ?? null;
+
+  return {
+    usuario,
+    nome: perfil.data?.nome || usuario.email.split("@")[0],
+    lojas,
+    loja,
+  };
+});
+
+/** Exige uma loja ativa; quem ainda não tem vai para a criação da loja. */
+export async function exigirLoja(): Promise<Contexto & { loja: LojaDoUsuario }> {
+  const ctx = await getContexto();
+  if (!ctx.loja) redirect("/onboarding");
+  return { ...ctx, loja: ctx.loja };
+}
+
+/** Destino de redirecionamento seguro (só caminhos internos). */
+export function destinoSeguro(next: unknown, padrao = "/painel"): string {
+  if (typeof next !== "string" || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return padrao;
+  return next;
+}
