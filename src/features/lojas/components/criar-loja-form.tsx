@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { CheckIcon, FuelIcon, ShoppingBasketIcon, TruckIcon, type LucideIcon } from "lucide-react";
+import { useActionState, useEffect, useState } from "react";
+import { CheckIcon, FuelIcon, Loader2Icon, ShoppingBasketIcon, TruckIcon, type LucideIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { ariaCampo, Field, FormAlert, useErrosDeCampo, SubmitButton } from "@/components/shared/form";
 import { formatarCNPJ, formatarTelefone } from "@/lib/br";
@@ -24,6 +24,23 @@ export function CriarLojaForm() {
   const [cnpj, setCnpj] = useState(estado.valores?.cnpj ?? "");
   const [telefone, setTelefone] = useState(estado.valores?.telefone ?? "");
   const { erros: c, onChange } = useErrosDeCampo(estado.campos);
+
+  // Loja criada: abre o painel com carregamento completo da página.
+  useEffect(() => {
+    if (estado.destino) window.location.assign(estado.destino);
+  }, [estado.destino]);
+
+  if (estado.ok) {
+    return (
+      <div role="status" className="flex items-center gap-3 rounded-2xl border bg-card p-5 shadow-card animate-fade-up">
+        <Loader2Icon className="size-5 animate-spin text-brand" />
+        <div className="flex flex-col">
+          <span className="font-medium">Loja criada!</span>
+          <span className="text-sm text-muted-foreground">Abrindo seu painel…</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <form action={acao} onChange={onChange} className="flex flex-col gap-8" noValidate>

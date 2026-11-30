@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore, useTransition } from "react";
 import { CheckIcon, ChevronsUpDownIcon, LogOutIcon, MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -158,6 +158,7 @@ function SidebarLink({ item, ativo, recolhida }: { item: NavItem; ativo: boolean
 function LojaSwitcher({ dados, recolhida }: { dados: ShellDados; recolhida: boolean }) {
   const { loja, lojas } = dados;
   const inicial = loja.nome.charAt(0).toUpperCase();
+  const [trocando, startTransition] = useTransition();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -181,16 +182,25 @@ function LojaSwitcher({ dados, recolhida }: { dados: ShellDados; recolhida: bool
       <DropdownMenuContent align="start" className="w-60">
         <DropdownMenuLabel>Suas lojas</DropdownMenuLabel>
         {lojas.map((l) => (
-          <DropdownMenuItem key={l.id} asChild>
-            <form action={trocarLoja.bind(null, l.id)} className="w-full">
-              <button type="submit" className="flex w-full items-center gap-2 text-left">
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate">{l.nome}</span>
-                  <span className="truncate text-xs text-muted-foreground">{l.segmentoNome}</span>
-                </span>
-                {l.id === loja.id && <CheckIcon className="size-4 text-brand" />}
-              </button>
-            </form>
+          <DropdownMenuItem
+            key={l.id}
+            disabled={trocando}
+            onSelect={() => {
+              if (l.id === loja.id) return;
+              // Carregamento completo depois de gravar a loja ativa (mesmo motivo da criação de loja).
+              startTransition(async () => {
+                // Intencional: router.push mantinha a tela antiga após gravar o cookie da loja.
+                // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+                if (await trocarLoja(l.id)) window.location.assign("/painel");
+              });
+            }}
+            className="flex items-center gap-2"
+          >
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate">{l.nome}</span>
+              <span className="truncate text-xs text-muted-foreground">{l.segmentoNome}</span>
+            </span>
+            {l.id === loja.id && <CheckIcon className="size-4 text-brand" />}
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />

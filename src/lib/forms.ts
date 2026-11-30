@@ -10,6 +10,8 @@ export type EstadoForm = {
   valores?: Record<string, string>;
   ok?: boolean;
   mensagem?: string;
+  /** para onde o navegador deve ir com carregamento completo (window.location) */
+  destino?: string;
 };
 
 export const ESTADO_INICIAL: EstadoForm = {};

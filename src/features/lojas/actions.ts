@@ -1,7 +1,6 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { COOKIE_LOJA, exigirUsuario, getContexto } from "@/lib/auth";
 import { errosDeCampo, valoresDe, type EstadoForm } from "@/lib/forms";
@@ -28,13 +27,19 @@ export async function criarLoja(_: EstadoForm, fd: FormData): Promise<EstadoForm
   }
 
   (await cookies()).set(COOKIE_LOJA, lojaId, COOKIE_OPCOES);
-  redirect("/painel?bem-vindo=1");
+  // Sem redirect() aqui: gravar cookie + redirect na mesma ação deixava a
+  // navegação do Next presa na tela antiga. O formulário abre o painel com
+  // carregamento completo (window.location), que é simples e confiável.
+  return { ok: true, destino: "/painel?bem-vindo=1" };
 }
 
-/** Troca a loja ativa (quem tem mais de uma). Só aceita lojas das quais é membro. */
-export async function trocarLoja(lojaId: string) {
+/**
+ * Troca a loja ativa (quem tem mais de uma). Só aceita lojas das quais é membro.
+ * Devolve true; quem chama abre o painel com carregamento completo.
+ */
+export async function trocarLoja(lojaId: string): Promise<boolean> {
   const ctx = await getContexto();
-  if (!ctx.lojas.some((l) => l.id === lojaId)) return;
+  if (!ctx.lojas.some((l) => l.id === lojaId)) return false;
   (await cookies()).set(COOKIE_LOJA, lojaId, COOKIE_OPCOES);
-  redirect("/painel");
+  return true;
 }
