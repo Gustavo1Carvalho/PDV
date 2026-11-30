@@ -27,6 +27,8 @@ test("dono entra, cria um posto e vê o catálogo com custo", async ({ page }, i
   try {
     await page.goto("/painel");
     await expect(page).toHaveURL(/\/entrar\?next=%2Fpainel/);
+    // Espera a página terminar de carregar (inclusive pré-carregamentos) antes de clicar.
+    await page.waitForLoadState("networkidle");
 
     await page.getByLabel("E-mail").fill(email);
     await page.getByLabel("Senha", { exact: true }).fill(senha);

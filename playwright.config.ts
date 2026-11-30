@@ -9,6 +9,9 @@ export default defineConfig({
   testDir: "tests/e2e",
   timeout: 60_000,
   fullyParallel: false,
+  // Um navegador por vez: dois ao mesmo tempo num servidor recém-ligado
+  // deixavam tudo lento (login de 10–15 s) e o teste deixava de ser fiel.
+  workers: 1,
   retries: process.env.CI ? 1 : 0,
   reporter: [["list"]],
   use: {

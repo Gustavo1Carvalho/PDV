@@ -14,8 +14,17 @@ export async function entrar(_: EstadoForm, fd: FormData): Promise<EstadoForm> {
   if (!parsed.success) return { campos: errosDeCampo(parsed.error), valores: valoresDe(fd) };
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email: parsed.data.email, password: parsed.data.senha });
+  const { data, error } = await supabase.auth.signInWithPassword({ email: parsed.data.email, password: parsed.data.senha });
   if (error) return { erro: traduzirErroAuth(error), valores: valoresDe(fd) };
+
+  // Quem ainda não tem loja vai direto criar a sua (sem passar pelo painel,
+  // que só redirecionaria para lá: economiza uma ida e volta inteira).
+  const { count } = await supabase
+    .from("membros")
+    .select("loja_id", { count: "exact", head: true })
+    .eq("user_id", data.user.id)
+    .eq("ativo", true);
+  if (count === 0) redirect("/onboarding");
 
   redirect(destinoSeguro(parsed.data.next));
 }
