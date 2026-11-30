@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
-import { ariaCampo, Field, FormAlert, PasswordInput, SubmitButton } from "@/components/shared/form";
+import { ariaCampo, Field, FormAlert, useErrosDeCampo, PasswordInput, SubmitButton } from "@/components/shared/form";
 import { ESTADO_INICIAL } from "@/lib/forms";
 import { entrar } from "../actions";
 
@@ -12,10 +12,10 @@ export function EntrarForm() {
   const [estado, acao] = useActionState(entrar, ESTADO_INICIAL);
   const params = useSearchParams();
   const linkInvalido = params.get("erro") === "link";
-  const c = estado.campos ?? {};
+  const { erros: c, onChange } = useErrosDeCampo(estado.campos);
 
   return (
-    <form action={acao} className="flex flex-col gap-4" noValidate>
+    <form action={acao} onChange={onChange} className="flex flex-col gap-4" noValidate>
       <input type="hidden" name="next" value={params.get("next") ?? ""} />
       <FormAlert>
         {estado.erro ?? (linkInvalido ? "Este link é inválido ou expirou. Entre com sua senha ou peça um novo link." : null)}

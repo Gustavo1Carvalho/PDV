@@ -32,14 +32,16 @@ test("dono entra, cria um posto e vê o catálogo com custo", async ({ page }, i
     await page.getByLabel("Senha", { exact: true }).fill(senha);
     await page.getByRole("button", { name: "Entrar" }).click();
 
-    // Sem loja ainda → onboarding
-    await expect(page).toHaveURL(/\/onboarding/);
+    // Sem loja ainda → onboarding. Folga de 20 s para o login (rede até o Supabase).
+    await expect(page).toHaveURL(/\/onboarding/, { timeout: 20_000 });
     await expect(page.getByRole("heading", { name: /Boas-vindas, Teste/ })).toBeVisible();
 
     await page.getByRole("button", { name: "Criar minha loja" }).click();
     await expect(page.getByText("Escolha o tipo do seu negócio.")).toBeVisible();
 
     await page.getByText("Posto de combustível").click();
+    // A mensagem do envio anterior some assim que o campo é corrigido.
+    await expect(page.getByText("Escolha o tipo do seu negócio.")).toBeHidden();
     await page.getByLabel("Nome da loja").fill("Posto E2E");
     await page.getByLabel(/CNPJ/).fill("12.ABC.345/01DE-35");
     await page.getByRole("button", { name: "Criar minha loja" }).click();

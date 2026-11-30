@@ -12,7 +12,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: [["list"]],
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: "http://localhost:3200",
     locale: "pt-BR",
     timezoneId: "America/Sao_Paulo",
     trace: "retain-on-failure",
@@ -21,10 +21,13 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     { name: "tablet", use: { ...devices["iPad (gen 7) landscape"], browserName: "chromium" } },
   ],
+  // Testa a versão de PRODUÇÃO (já compilada): sem a compilação sob demanda do
+  // modo dev, que deixava a primeira ação lenta. Porta própria para não
+  // conflitar com o `npm run dev` de quem está programando.
   webServer: {
-    command: "npm run dev",
-    url: "http://localhost:3000",
-    reuseExistingServer: true,
-    timeout: 120_000,
+    command: "npm run build && npm run start -- -p 3200",
+    url: "http://localhost:3200",
+    reuseExistingServer: false,
+    timeout: 300_000,
   },
 });

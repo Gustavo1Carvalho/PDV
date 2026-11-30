@@ -22,6 +22,7 @@ import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { sair } from "@/features/auth/actions";
 import { trocarLoja } from "@/features/lojas/actions";
 import { useHotkey } from "@/hooks/use-hotkey";
+import { diasRestantes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { isAtivo, NAV_PRINCIPAL, NAV_SECUNDARIA, type NavItem } from "./nav";
 
@@ -58,7 +59,8 @@ function useSidebarRecolhida() {
 const PAPEL_NOME = { dono: "Dono", gerente: "Gerente", operador: "Operador" } as const;
 
 export type ShellDados = {
-  loja: { id: string; nome: string; segmentoNome: string; diasDeTeste: number | null };
+  /** testeAte: fim do teste grátis (ISO), ou null fora do teste */
+  loja: { id: string; nome: string; segmentoNome: string; testeAte: string | null };
   lojas: { id: string; nome: string; segmentoNome: string }[];
   usuario: { nome: string; email: string; papel: keyof typeof PAPEL_NOME };
 };
@@ -212,14 +214,7 @@ function TopBar({ dados }: { dados: ShellDados }) {
       <span className="truncate text-sm font-medium md:hidden">{loja.nome}</span>
 
       <div className="ml-auto flex items-center gap-2 sm:gap-3">
-        {loja.diasDeTeste !== null && (
-          <span className="hidden h-7 items-center rounded-full border px-2.5 text-xs text-muted-foreground sm:inline-flex">
-            Teste grátis ·{" "}
-            <span className="num ml-1 font-medium text-foreground">
-              {loja.diasDeTeste <= 0 ? "termina hoje" : `${loja.diasDeTeste} ${loja.diasDeTeste === 1 ? "dia" : "dias"}`}
-            </span>
-          </span>
-        )}
+        {loja.testeAte && <SeloTeste testeAte={loja.testeAte} />}
         <Button asChild size="sm" className="hidden sm:inline-flex">
           <Link href="/vender">
             Nova venda <Kbd>F2</Kbd>
@@ -252,6 +247,24 @@ function TopBar({ dados }: { dados: ShellDados }) {
         </DropdownMenu>
       </div>
     </header>
+  );
+}
+
+const semInscricao = () => () => {};
+
+/**
+ * "Teste grátis · N dias". Calculado no navegador: o relógio não pode ser lido
+ * durante a pré-renderização do servidor (Cache Components). No HTML do
+ * servidor o selo não aparece e surge assim que a página hidrata.
+ */
+function SeloTeste({ testeAte }: { testeAte: string }) {
+  const dias = useSyncExternalStore(semInscricao, () => diasRestantes(testeAte), () => null);
+  if (dias === null) return null;
+  return (
+    <span className="hidden h-7 items-center rounded-full border px-2.5 text-xs text-muted-foreground animate-fade-up sm:inline-flex">
+      Teste grátis ·{" "}
+      <span className="num ml-1 font-medium text-foreground">{dias <= 0 ? "termina hoje" : `${dias} ${dias === 1 ? "dia" : "dias"}`}</span>
+    </span>
   );
 }
 

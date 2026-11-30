@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { publicEnv } from "@/lib/env";
 import type { Database } from "@/types/database";
@@ -9,6 +10,11 @@ import type { Database } from "@/types/database";
  * Lê cookies, então só pode ser usado dentro de <Suspense>, Server Actions ou Route Handlers.
  */
 export async function createClient() {
+  // Tudo que usa o Supabase depende da sessão e roda na hora da requisição.
+  // Sem isto, o Next tentaria pré-renderizar o "App Shell" com a sessão, e a
+  // biblioteca de Auth lê o relógio (Date.now) para validar o token, o que o
+  // Cache Components recusa ("blocking-prerender-current-time").
+  await connection();
   const cookieStore = await cookies();
   const env = publicEnv();
   return createServerClient<Database>(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {

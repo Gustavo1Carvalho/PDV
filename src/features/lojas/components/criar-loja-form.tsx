@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { CheckIcon, FuelIcon, ShoppingBasketIcon, TruckIcon, type LucideIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { ariaCampo, Field, FormAlert, SubmitButton } from "@/components/shared/form";
+import { ariaCampo, Field, FormAlert, useErrosDeCampo, SubmitButton } from "@/components/shared/form";
 import { formatarCNPJ, formatarTelefone } from "@/lib/br";
 import { ESTADO_INICIAL } from "@/lib/forms";
 import { SEGMENTO_INFO, SEGMENTOS, type Segmento } from "@/lib/segmentos";
@@ -23,10 +23,10 @@ export function CriarLojaForm() {
   const [segmento, setSegmento] = useState<Segmento | null>((estado.valores?.segmento as Segmento) ?? null);
   const [cnpj, setCnpj] = useState(estado.valores?.cnpj ?? "");
   const [telefone, setTelefone] = useState(estado.valores?.telefone ?? "");
-  const c = estado.campos ?? {};
+  const { erros: c, onChange } = useErrosDeCampo(estado.campos);
 
   return (
-    <form action={acao} className="flex flex-col gap-8" noValidate>
+    <form action={acao} onChange={onChange} className="flex flex-col gap-8" noValidate>
       <FormAlert>{estado.erro}</FormAlert>
 
       <fieldset className="flex flex-col gap-3">

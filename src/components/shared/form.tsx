@@ -46,6 +46,30 @@ export function Field({
   );
 }
 
+/**
+ * Erros de campo que somem quando a pessoa mexe no campo. Sem isso, a mensagem
+ * do envio anterior ("Escolha o tipo…") continuava na tela mesmo depois de
+ * corrigido. Ligue `onChange` no <form>; os erros voltam no próximo envio.
+ */
+export function useErrosDeCampo(campos: Record<string, string> | undefined) {
+  const [editados, setEditados] = useState<{ origem: typeof campos; nomes: Set<string> }>({ origem: campos, nomes: new Set() });
+  // Novo resultado do servidor: zera a lista de campos editados.
+  let atual = editados;
+  if (editados.origem !== campos) {
+    atual = { origem: campos, nomes: new Set() };
+    setEditados(atual);
+  }
+  const erros: Record<string, string | undefined> = {};
+  for (const [nome, msg] of Object.entries(campos ?? {})) erros[nome] = atual.nomes.has(nome) ? undefined : msg;
+
+  const onChange = (e: React.FormEvent<HTMLFormElement>) => {
+    const nome = (e.target as HTMLInputElement).name;
+    if (!nome || !campos?.[nome] || atual.nomes.has(nome)) return;
+    setEditados({ origem: campos, nomes: new Set(atual.nomes).add(nome) });
+  };
+  return { erros, onChange };
+}
+
 /** Props de acessibilidade para o controle dentro de <Field>. */
 export const ariaCampo = (id: string, erro?: string, dica?: string) => ({
   id,

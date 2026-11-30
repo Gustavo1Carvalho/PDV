@@ -3,7 +3,6 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { diasRestantes } from "@/lib/format";
 import type { Enums, Tables } from "@/types/database";
 
 /**
@@ -36,10 +35,11 @@ export async function exigirUsuario(): Promise<Usuario> {
   return usuario;
 }
 
+// Atenção: nada de Date.now() aqui. Com Cache Components o Next pré-renderiza
+// o "App Shell" com a sessão e recusa valores instáveis como o relógio.
+// Contas com data/hora (ex.: dias de teste) são feitas no navegador.
 export type LojaDoUsuario = Pick<Tables<"lojas">, "id" | "nome" | "segmento" | "status" | "teste_ate"> & {
   papel: Papel;
-  /** dias que faltam do teste grátis (null fora do teste) */
-  diasDeTeste: number | null;
 };
 
 export type Contexto = {
@@ -66,11 +66,7 @@ export const getContexto = cache(async (): Promise<Contexto> => {
   if (membros.error) throw new Error(`Não foi possível carregar suas lojas: ${membros.error.message}`);
 
   const lojas: LojaDoUsuario[] = (membros.data ?? [])
-    .flatMap((m) =>
-      m.lojas
-        ? [{ ...m.lojas, papel: m.papel, diasDeTeste: m.lojas.status === "teste" ? diasRestantes(m.lojas.teste_ate) : null }]
-        : [],
-    )
+    .flatMap((m) => (m.lojas ? [{ ...m.lojas, papel: m.papel }] : []))
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
   const preferida = cookieStore.get(COOKIE_LOJA)?.value;

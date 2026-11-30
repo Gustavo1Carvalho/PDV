@@ -3,13 +3,13 @@
 import { useActionState } from "react";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/shared/empty-state";
-import { ariaCampo, Field, FormAlert, PasswordInput, SubmitButton } from "@/components/shared/form";
+import { ariaCampo, Field, FormAlert, useErrosDeCampo, PasswordInput, SubmitButton } from "@/components/shared/form";
 import { ESTADO_INICIAL } from "@/lib/forms";
 import { recuperarSenha, redefinirSenha } from "../actions";
 
 export function RecuperarForm() {
   const [estado, acao] = useActionState(recuperarSenha, ESTADO_INICIAL);
-  const c = estado.campos ?? {};
+  const { erros: c, onChange } = useErrosDeCampo(estado.campos);
 
   if (estado.ok) {
     return (
@@ -23,7 +23,7 @@ export function RecuperarForm() {
   }
 
   return (
-    <form action={acao} className="flex flex-col gap-4" noValidate>
+    <form action={acao} onChange={onChange} className="flex flex-col gap-4" noValidate>
       <FormAlert>{estado.erro}</FormAlert>
       <Field id="email" label="E-mail da conta" erro={c.email}>
         <Input {...ariaCampo("email", c.email)} type="email" autoComplete="email" autoFocus defaultValue={estado.valores?.email} />
@@ -35,9 +35,9 @@ export function RecuperarForm() {
 
 export function RedefinirForm() {
   const [estado, acao] = useActionState(redefinirSenha, ESTADO_INICIAL);
-  const c = estado.campos ?? {};
+  const { erros: c, onChange } = useErrosDeCampo(estado.campos);
   return (
-    <form action={acao} className="flex flex-col gap-4" noValidate>
+    <form action={acao} onChange={onChange} className="flex flex-col gap-4" noValidate>
       <FormAlert>{estado.erro}</FormAlert>
       <Field id="senha" label="Nova senha" erro={c.senha} dica="Pelo menos 8 caracteres.">
         <PasswordInput {...ariaCampo("senha", c.senha, "Pelo menos 8 caracteres.")} autoComplete="new-password" autoFocus />

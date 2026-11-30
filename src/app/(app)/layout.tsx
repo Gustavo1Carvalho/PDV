@@ -20,7 +20,12 @@ async function ShellComDados({ children }: { children: React.ReactNode }) {
   const { loja, lojas, nome, usuario } = await exigirLoja();
 
   const dados: ShellDados = {
-    loja: { id: loja.id, nome: loja.nome, segmentoNome: SEGMENTO_INFO[loja.segmento].nome, diasDeTeste: loja.diasDeTeste },
+    loja: {
+      id: loja.id,
+      nome: loja.nome,
+      segmentoNome: SEGMENTO_INFO[loja.segmento].nome,
+      testeAte: loja.status === "teste" ? loja.teste_ate : null,
+    },
     lojas: lojas.map((l) => ({ id: l.id, nome: l.nome, segmentoNome: SEGMENTO_INFO[l.segmento].nome })),
     usuario: { nome, email: usuario.email, papel: loja.papel },
   };

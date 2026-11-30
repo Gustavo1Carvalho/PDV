@@ -3,13 +3,13 @@
 import { useActionState } from "react";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/shared/empty-state";
-import { ariaCampo, Field, FormAlert, PasswordInput, SubmitButton } from "@/components/shared/form";
+import { ariaCampo, Field, FormAlert, useErrosDeCampo, PasswordInput, SubmitButton } from "@/components/shared/form";
 import { ESTADO_INICIAL } from "@/lib/forms";
 import { cadastrar } from "../actions";
 
 export function CadastrarForm() {
   const [estado, acao] = useActionState(cadastrar, ESTADO_INICIAL);
-  const c = estado.campos ?? {};
+  const { erros: c, onChange } = useErrosDeCampo(estado.campos);
 
   if (estado.ok) {
     return (
@@ -23,7 +23,7 @@ export function CadastrarForm() {
   }
 
   return (
-    <form action={acao} className="flex flex-col gap-4" noValidate>
+    <form action={acao} onChange={onChange} className="flex flex-col gap-4" noValidate>
       <FormAlert>{estado.erro}</FormAlert>
 
       <Field id="nome" label="Seu nome" erro={c.nome}>
