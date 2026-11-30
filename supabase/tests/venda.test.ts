@@ -51,9 +51,9 @@ beforeAll(async () => {
     tx.query("insert into public.membros (loja_id, user_id, papel) values ($1, $2, 'operador'), ($1, $3, 'gerente')", [mercado, olivia, gil]),
   );
   // Estoque inicial (gerente pode ajustar)
-  await como(db, gil, (tx) => tx.query("update public.produtos set estoque = 50 where loja_id = $1", [mercado]));
-  await como(db, dora, (tx) => tx.query("update public.produtos set estoque = 240 where loja_id = $1", [distrib]));
-  await como(db, pedro, (tx) => tx.query("update public.tanques set estoque_litros = 5000 where loja_id = $1", [posto]));
+  await como(db, gil, (tx) => tx.query("update public.produtos set estoque = 50, estoque_contado_em = now() where loja_id = $1", [mercado]));
+  await como(db, dora, (tx) => tx.query("update public.produtos set estoque = 240, estoque_contado_em = now() where loja_id = $1", [distrib]));
+  await como(db, pedro, (tx) => tx.query("update public.tanques set estoque_litros = 5000, estoque_contado_em = now() where loja_id = $1", [posto]));
   frentista = await valor<string>(pedro, "insert into public.funcionarios (loja_id, nome, funcao) values ($1, 'Zé Frentista', 'frentista') returning id", [posto]);
 }, 60_000);
 
@@ -146,6 +146,17 @@ describe("finalizar_venda", () => {
     // Transação desfeita: o número também não foi consumido
     const proxima = await vender(olivia, { loja_id: mercado, itens: [{ produto_id: await produto(olivia, mercado, "Arroz branco tipo 1 5 kg"), quantidade: "1" }], pagamentos: [{ forma: "pix", valor_centavos: 2790 }] });
     expect(proxima.numero).toBe(numeroAntes + 1);
+    await como(db, ana, (tx) => tx.query("update public.lojas set venda_sem_estoque = 'avisar' where id = $1", [mercado]));
+  });
+
+  it("produto nunca contado: vende sem avisar nem bloquear, mesmo com 'bloquear'", async () => {
+    const acucar = await produto(olivia, mercado, "Açúcar refinado 1 kg");
+    const preco = await valor<number>(olivia, "select preco_centavos from public.produtos where id = $1", [acucar]);
+    await como(db, gil, (tx) => tx.query("update public.produtos set estoque = 0, estoque_contado_em = null where id = $1", [acucar]));
+    await como(db, ana, (tx) => tx.query("update public.lojas set venda_sem_estoque = 'bloquear' where id = $1", [mercado]));
+    const r = await vender(olivia, { loja_id: mercado, itens: [{ produto_id: acucar, quantidade: "2" }], pagamentos: [{ forma: "pix", valor_centavos: preco * 2 }] });
+    expect(r.avisos).toEqual([]);
+    expect(Number(await valor(olivia, "select estoque from public.produtos where id = $1", [acucar]))).toBe(-2);
     await como(db, ana, (tx) => tx.query("update public.lojas set venda_sem_estoque = 'avisar' where id = $1", [mercado]));
   });
 
@@ -269,10 +280,46 @@ describe("posto", () => {
       por_forma: { pix: 0, dinheiro: 5000, debito: 0, credito: 12740, prazo: 0 },
       suprimentos: 2000,
       sangrias: 3000,
+      deixado: 13950, // sem informar, fica tudo na gaveta
     });
     expect(r.por_funcionario).toEqual([
       { funcionario_id: frentista, nome: "Zé Frentista", vendas: 2, total: 17740, litros: 28.203, abastecimentos: 2, por_forma: { dinheiro: 5000, credito: 12740 } },
     ]);
     expect(await deveFalhar(valor(pedro, "select public.fechar_caixa($1, 0)", [caixa]))).toMatch(/já foi fechado/);
+    expect(Number(await valor(pedro, "select public.sugestao_fundo($1)", [posto]))).toBe(13950);
+  });
+
+  it("fechamento com retirada: o que fica na gaveta vira a sugestão do próximo fundo", async () => {
+    const caixa = await abrirCaixa(pedro, posto, 13950);
+    expect(await deveFalhar(valor(pedro, "select public.fechar_caixa($1, 13950, null, 20000)", [caixa]))).toMatch(/não pode ser maior/);
+    const r = await valor<Record<string, unknown>>(pedro, "select public.fechar_caixa($1, 13950, null, 10000)", [caixa]);
+    expect(r).toMatchObject({ contado: 13950, deixado: 10000, diferenca: 0 });
+    expect(Number(await valor(pedro, "select public.sugestao_fundo($1)", [posto]))).toBe(10000);
+    // Quem não é da loja não recebe nada
+    expect(await valor(bruno, "select public.sugestao_fundo($1)", [posto])).toBeNull();
+  });
+});
+
+describe("painel_hoje", () => {
+  it("gerente vê a loja toda; operador só as próprias vendas e o próprio caixa", async () => {
+    const todas = Number(await valor(gil, "select count(*) from public.vendas where loja_id = $1 and status = 'concluida'", [mercado]));
+    const daOlivia = Number(await valor(gil, "select count(*) from public.vendas where loja_id = $1 and operador_id = $2", [mercado, olivia]));
+    expect(todas).toBeGreaterThan(daOlivia);
+
+    const g = await valor<Record<string, unknown>>(gil, "select public.painel_hoje($1)", [mercado]);
+    expect(g).toMatchObject({ escopo: "loja", vendas: todas, ja_vendeu: true });
+    const o = await valor<{ escopo: string; vendas: number; total: number; caixas_abertos: { operador: string }[]; ultimas: unknown[]; por_forma: Record<string, number> }>(
+      olivia, "select public.painel_hoje($1)", [mercado]);
+    expect(o.escopo).toBe("meu");
+    expect(o.vendas).toBe(daOlivia);
+    expect(o.caixas_abertos.map((c) => c.operador)).toEqual(["olivia"]);
+    expect(o.ultimas.length).toBe(Math.min(6, daOlivia));
+    expect(Object.values(o.por_forma).reduce((a, b) => a + b, 0)).toBe(o.total);
+  });
+
+  it("posto: litros por combustível; outra loja não acessa", async () => {
+    const p = await valor<{ combustiveis: { nome: string; litros: number }[] }>(pedro, "select public.painel_hoje($1)", [posto]);
+    expect(p.combustiveis).toEqual([{ nome: "Gasolina comum", litros: 28.203, total: 17740 }]);
+    expect(await deveFalhar(valor(bruno, "select public.painel_hoje($1)", [posto]))).toMatch(/não tem acesso/);
   });
 });

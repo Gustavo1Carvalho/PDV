@@ -29,6 +29,25 @@ export function formatMes(anoMes: string, { comAno = true } = {}): string {
 
 export const capitalizar = (s: string) => s.charAt(0).toLocaleUpperCase(LOCALE) + s.slice(1);
 
+const PARTICULAS = new Set(["da", "das", "de", "do", "dos", "e"]);
+
+/**
+ * Nome de pessoa para exibição: "GUSTAVO CARVALHO" → "Gustavo Carvalho",
+ * "maria da silva" → "Maria da Silva". Se a pessoa já escreveu com maiúsculas
+ * e minúsculas misturadas, respeita como está (ex.: "McDonald").
+ */
+export function nomeProprio(nome: string): string {
+  const limpo = nome.trim().replace(/\s+/g, " ");
+  const temMaiuscula = limpo !== limpo.toLocaleLowerCase(LOCALE);
+  const temMinuscula = limpo !== limpo.toLocaleUpperCase(LOCALE);
+  if (temMaiuscula && temMinuscula) return limpo;
+  return limpo
+    .toLocaleLowerCase(LOCALE)
+    .split(" ")
+    .map((p, i) => (i > 0 && PARTICULAS.has(p) ? p : p.replace(/(^|[-'’])(\p{L})/gu, (_, sep, l) => sep + l.toLocaleUpperCase(LOCALE))))
+    .join(" ");
+}
+
 const pctFmt = new Intl.NumberFormat(LOCALE, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const intFmt = new Intl.NumberFormat(LOCALE);
 

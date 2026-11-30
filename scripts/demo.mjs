@@ -1,0 +1,592 @@
+/**
+ * Lojas de demonstração: uma por segmento (comércio, posto, distribuidora),
+ * com ~3 meses de vendas realistas, caixas abertos e fechados, sangrias,
+ * clientes, frentistas e códigos de barras.
+ *
+ * Uso:  npm run db:demo
+ * Lê o .env.local. Recria tudo a cada execução (apaga a demo anterior).
+ * Opcional: DEMO_DIAS (padrão 90), DEMO_SENHA (padrão demo-balcao-2026).
+ *
+ * As vendas são montadas aqui e gravadas em lote (seria lento demais chamar
+ * finalizar_venda 25 mil vezes). Para garantir que os números batem com as
+ * regras do banco, o script confere alguns caixas com a função resumo_caixa.
+ */
+import { randomUUID } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
+
+const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SECRET = process.env.SUPABASE_SECRET_KEY;
+const PUBLICA = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+if (!URL || !SECRET || !PUBLICA) {
+  console.error("Preencha NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY e SUPABASE_SECRET_KEY no .env.local.");
+  process.exit(1);
+}
+const DIAS = Number(process.env.DEMO_DIAS ?? 90);
+const SENHA = process.env.DEMO_SENHA ?? "demo-balcao-2026";
+const DONO = { email: "demo@balcao.test", nome: "Ana Ribeiro" };
+const OPERADOR = { email: "demo-operador@balcao.test", nome: "Carlos Souza" };
+
+const admin = createClient(URL, SECRET, { auth: { persistSession: false } });
+
+// ── Sorteio reproduzível ─────────────────────────────────────────────────────
+let semente = 20261130;
+function rand() {
+  semente |= 0;
+  semente = (semente + 0x6d2b79f5) | 0;
+  let t = Math.imul(semente ^ (semente >>> 15), 1 | semente);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const chance = (p) => rand() < p;
+const inteiro = (a, b) => a + Math.floor(rand() * (b - a + 1));
+const entre = (a, b) => a + rand() * (b - a);
+function sortear(pesos) {
+  const itens = Object.entries(pesos);
+  let r = rand() * itens.reduce((s, [, p]) => s + p, 0);
+  for (const [k, p] of itens) if ((r -= p) <= 0) return k;
+  return itens.at(-1)[0];
+}
+function poisson(lambda) {
+  const l = Math.exp(-lambda);
+  let k = 0;
+  let p = 1;
+  do {
+    k++;
+    p *= rand();
+  } while (p > l);
+  return k - 1;
+}
+/** total = quantidade × preço, meio para cima (igual ao banco). */
+const totalItem = (qtdMil, preco) => Math.floor((qtdMil * preco + 500) / 1000);
+
+// ── Datas no fuso de São Paulo (sem horário de verão desde 2019) ─────────────
+const AGORA = Date.now();
+const HOJE = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(AGORA));
+function dia(diasAtras) {
+  const [a, m, d] = HOJE.split("-").map(Number);
+  const dt = new Date(Date.UTC(a, m - 1, d - diasAtras));
+  const ymd = dt.toISOString().slice(0, 10);
+  return { ymd, semana: dt.getUTCDay(), inicio: new Date(`${ymd}T00:00:00-03:00`).getTime() };
+}
+const iso = (ms) => new Date(ms).toISOString();
+
+// ── Código de barras EAN-13 (fictício, com dígito verificador válido) ────────
+const codigos = new Map();
+function ean(nome) {
+  if (!codigos.has(nome)) {
+    const base = `78960${String(1000 + codigos.size * 37).padStart(7, "0")}`;
+    const soma = [...base].reduce((s, c, i) => s + Number(c) * (i % 2 ? 3 : 1), 0);
+    codigos.set(nome, base + ((10 - (soma % 10)) % 10));
+  }
+  return codigos.get(nome);
+}
+
+// ── Como cada segmento vende ─────────────────────────────────────────────────
+const SEGMENTOS = {
+  comercio: {
+    nome: "Mercadinho Bom Dia",
+    telefone: "1133224455",
+    fundo: 10000,
+    limiteGaveta: 50000,
+    turnos: (semana) => (semana === 0 ? [[7, 13, "dono"]] : [[7, 14, "dono"], [14, 21, "operador"]]),
+    porHora: { 7: 4, 8: 7, 9: 8, 10: 9, 11: 10, 12: 8, 13: 6, 14: 5, 15: 5, 16: 6, 17: 9, 18: 11, 19: 9, 20: 5 },
+    semana: [0.9, 0.9, 0.85, 0.9, 0.95, 1.1, 1.3],
+    formas: { pix: 38, debito: 27, credito: 14, dinheiro: 19, prazo: 2 },
+    produtos: {
+      "Arroz branco tipo 1 5 kg": 6, "Feijão carioca 1 kg": 6, "Açúcar refinado 1 kg": 5, "Café torrado e moído 500 g": 6,
+      "Óleo de soja 900 ml": 5, "Macarrão espaguete 500 g": 5, "Banana prata": 7, "Tomate": 6, "Batata": 5, "Pão francês": 14,
+      "Queijo muçarela fatiado": 4, "Presunto fatiado": 4, "Leite integral 1 L": 10, "Refrigerante cola 2 L": 7,
+      "Água mineral 500 ml": 6, "Detergente neutro 500 ml": 4, "Sabão em pó 1 kg": 3,
+    },
+    quilos: { "Banana prata": [0.5, 2], Tomate: [0.3, 1.5], Batata: [0.5, 2.5], "Pão francês": [0.15, 0.9], "Queijo muçarela fatiado": [0.15, 0.5], "Presunto fatiado": [0.1, 0.4] },
+    funcionarios: [],
+    clientes: [
+      { nome: "Maria Aparecida Souza", telefone: "11987650001" },
+      { nome: "José Ferreira", telefone: "11987650002" },
+      { nome: "Luciana Alves", telefone: "11987650003" },
+      { nome: "Antônio Pereira", telefone: "11987650004" },
+      { nome: "Rosângela Lima", telefone: "11987650005" },
+    ],
+    estoqueEspecial: { "Café torrado e moído 500 g": 5, "Sabão em pó 1 kg": 0 },
+  },
+  posto: {
+    nome: "Posto Rota Sul",
+    telefone: "1144556677",
+    fundo: 20000,
+    limiteGaveta: 80000,
+    turnos: () => [[6, 14, "dono"], [14, 22, "operador"]],
+    porHora: { 6: 6, 7: 10, 8: 9, 9: 7, 10: 7, 11: 8, 12: 9, 13: 8, 14: 7, 15: 7, 16: 9, 17: 12, 18: 13, 19: 10, 20: 7, 21: 5 },
+    semana: [0.85, 0.95, 0.95, 0.95, 1, 1.15, 1.1],
+    formas: { pix: 30, debito: 28, credito: 27, dinheiro: 13, prazo: 2 },
+    combustiveis: { "Gasolina comum": 48, Etanol: 26, "Diesel S10": 14, "Gasolina aditivada": 12 },
+    // preço antes do reajuste de ~45 dias atrás
+    precoAntigo: { "Gasolina comum": 619, "Gasolina aditivada": 639, Etanol: 449, "Diesel S10": 599 },
+    valores: { 2000: 3, 3000: 6, 4000: 6, 5000: 14, 6000: 5, 7000: 3, 8000: 6, 10000: 12, 12000: 3, 15000: 6, 20000: 5 },
+    valoresDiesel: { 10000: 3, 15000: 4, 20000: 6, 25000: 3, 30000: 4, 40000: 3 },
+    produtos: {
+      "Água mineral 500 ml": 8, "Refrigerante lata 350 ml": 7, "Energético 473 ml": 4, "Salgadinho 80 g": 4,
+      "Chocolate 90 g": 4, "Gelo em cubos 5 kg": 3, "Óleo de motor 5W30 1 L": 1, "Aditivo para radiador 1 L": 0.7,
+    },
+    funcionarios: [
+      { nome: "Zé Carlos", funcao: "frentista", turno: "dono" },
+      { nome: "Marta", funcao: "frentista", turno: "dono" },
+      { nome: "Rogério", funcao: "frentista", turno: "operador" },
+      { nome: "Lucas", funcao: "frentista", turno: "operador" },
+    ],
+    clientes: [
+      { nome: "Transportes Vale Verde", telefone: "1140028922" },
+      { nome: "Construtora Pedra Firme", telefone: "1140028933" },
+    ],
+    estoqueEspecial: { "Energético 473 ml": 4 },
+    tanques: { "Gasolina comum": 0.52, "Gasolina aditivada": 0.38, Etanol: 0.61, "Diesel S10": 0.11 },
+  },
+  distribuidora: {
+    nome: "Distribuidora Gelada",
+    telefone: "1155667788",
+    fundo: 15000,
+    limiteGaveta: 60000,
+    turnos: (semana) => (semana === 0 ? [[10, 16, "dono"]] : semana >= 5 ? [[9, 15, "dono"], [15, 23, "operador"]] : [[9, 15, "dono"], [15, 22, "operador"]]),
+    porHora: { 9: 2, 10: 2, 11: 3, 12: 3, 13: 2, 14: 2, 15: 2, 16: 3, 17: 5, 18: 7, 19: 8, 20: 7, 21: 5, 22: 3 },
+    semana: [1.2, 0.7, 0.8, 0.85, 1, 1.4, 1.7],
+    formas: { pix: 45, debito: 20, credito: 15, dinheiro: 14, prazo: 6 },
+    produtos: {
+      "Cerveja lata 350 ml": 14, "Cerveja lata 473 ml": 8, "Cerveja long neck 330 ml": 6, "Cerveja garrafa 600 ml": 5,
+      "Refrigerante cola 2 L": 5, "Refrigerante guaraná 2 L": 4, "Refrigerante lata 350 ml": 3, "Água mineral 500 ml": 4,
+      "Água mineral 1,5 L": 3, "Água de coco 1 L": 1.5, "Energético 2 L": 2, "Vodka 1 L": 1.5, "Cachaça 965 ml": 1.5,
+      "Gelo em cubos 5 kg": 6, "Carvão vegetal 3 kg": 3,
+    },
+    funcionarios: [
+      { nome: "Fernanda", funcao: "vendedor", turno: "dono" },
+      { nome: "Diego", funcao: "vendedor", turno: "operador" },
+      { nome: "Paulo", funcao: "entregador", turno: null },
+    ],
+    clientes: [
+      { nome: "Bar do Toninho", telefone: "11976540001", endereco: "Rua das Flores, 120 - Centro" },
+      { nome: "Lanchonete Esquina", telefone: "11976540002", endereco: "Av. Brasil, 845 - Vila Nova" },
+      { nome: "Restaurante Sabor Caseiro", telefone: "11976540003", endereco: "Rua XV de Novembro, 300 - Centro" },
+      { nome: "Espetaria Brasa Viva", telefone: "11976540004", endereco: "Rua dos Ipês, 55 - Jardim América" },
+      { nome: "Renato Dias", telefone: "11976540005", endereco: "Rua Acácia, 78 - Jardim Primavera" },
+      { nome: "Juliana Costa", telefone: "11976540006", endereco: "Rua Palmeira, 12, ap. 31 - Vila Nova" },
+      { nome: "Marcos Vieira", telefone: "11976540007", endereco: "Travessa do Sol, 9 - Centro" },
+    ],
+    estoqueEspecial: { "Carvão vegetal 3 kg": 3, "Vodka 1 L": 0 },
+  },
+};
+
+// ── Passo 1: apagar a demo anterior ──────────────────────────────────────────
+async function acharUsuario(email) {
+  for (let page = 1; page < 50; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw error;
+    const u = data.users.find((x) => x.email === email);
+    if (u || data.users.length < 1000) return u ?? null;
+  }
+  return null;
+}
+
+async function apagarDemo() {
+  for (const { email } of [DONO, OPERADOR]) {
+    const u = await acharUsuario(email);
+    if (!u) continue;
+    const { data: lojas } = await admin.from("lojas").select("id").eq("criada_por", u.id);
+    for (const { id } of lojas ?? []) {
+      // Em partes, para não estourar o tempo limite de uma consulta só.
+      for (let d = DIAS + 30; d >= -1; d -= 10) {
+        const ate = iso(AGORA - d * 864e5 + 10 * 864e5);
+        const { error } = await admin.from("vendas").delete().eq("loja_id", id).lt("created_at", ate);
+        if (error) throw error;
+      }
+      const { error } = await admin.from("lojas").delete().eq("id", id);
+      if (error) throw error;
+    }
+    const { error } = await admin.auth.admin.deleteUser(u.id);
+    if (error) throw error;
+    console.log(`  demo anterior apagada (${email})`);
+  }
+}
+
+// ── Passo 2: usuários e lojas ────────────────────────────────────────────────
+async function criarUsuario({ email, nome }) {
+  const { data, error } = await admin.auth.admin.createUser({ email, password: SENHA, email_confirm: true, user_metadata: { nome } });
+  if (error) throw error;
+  return data.user.id;
+}
+
+async function inserir(tabela, linhas, tamanho = 1000) {
+  for (let i = 0; i < linhas.length; i += tamanho) {
+    const { error } = await admin.from(tabela).insert(linhas.slice(i, i + tamanho));
+    if (error) throw new Error(`${tabela}: ${error.message}`);
+  }
+}
+
+async function prepararLoja(dono, segmento, ids) {
+  const cfg = SEGMENTOS[segmento];
+  const { data: lojaId, error } = await dono.rpc("criar_loja", { p_nome: cfg.nome, p_segmento: segmento, p_telefone: cfg.telefone });
+  if (error) throw error;
+  await admin.from("lojas").update({ status: "ativa" }).eq("id", lojaId);
+  await inserir("membros", [{ loja_id: lojaId, user_id: ids.operador, papel: "operador" }]);
+
+  const funcionarios = cfg.funcionarios.length
+    ? (await admin.from("funcionarios").insert(cfg.funcionarios.map(({ nome, funcao }) => ({ loja_id: lojaId, nome, funcao }))).select("id, nome")).data
+    : [];
+  const clientes = (await admin.from("clientes").insert(cfg.clientes.map((c) => ({ loja_id: lojaId, ...c }))).select("id, nome, endereco")).data;
+
+  const { data: produtos } = await admin
+    .from("produtos")
+    .select("id, nome, unidade, preco_centavos, estoque_minimo, combustivel, unidades_caixa, preco_caixa_centavos, produto_custos(custo_centavos)")
+    .eq("loja_id", lojaId);
+  const { data: bicos } = await admin.from("bicos").select("id, tanques(id, produto_id, capacidade_litros)").eq("loja_id", lojaId);
+
+  // Códigos de barras, estoque contado e tanques medidos.
+  const contadoEm = iso(AGORA - (DIAS - 5) * 864e5);
+  for (const p of produtos) {
+    if (p.combustivel) continue;
+    const min = Number(p.estoque_minimo);
+    const especial = cfg.estoqueEspecial?.[p.nome];
+    const estoque = especial ?? (p.unidade === "KG" ? Number(entre(min * 1.5, min * 6).toFixed(3)) : inteiro(Math.ceil(min * 1.3), Math.max(2, min * 5)));
+    const { error: e } = await admin
+      .from("produtos")
+      .update({ codigo_barras: p.unidade === "KG" ? null : ean(p.nome), estoque, estoque_contado_em: contadoEm })
+      .eq("id", p.id);
+    if (e) throw e;
+  }
+  for (const b of bicos) {
+    const prod = produtos.find((p) => p.id === b.tanques.produto_id);
+    const nivel = cfg.tanques?.[prod.nome] ?? 0.5;
+    await admin
+      .from("tanques")
+      .update({ estoque_litros: Math.round(Number(b.tanques.capacidade_litros) * nivel), estoque_contado_em: contadoEm })
+      .eq("id", b.tanques.id);
+  }
+
+  return { lojaId, cfg, segmento, funcionarios, clientes, produtos, bicos };
+}
+
+// ── Passo 3: gerar vendas ────────────────────────────────────────────────────
+function gerarLoja(loja, ids) {
+  const { lojaId, cfg, segmento, funcionarios, clientes, produtos, bicos } = loja;
+  const porNome = new Map(produtos.map((p) => [p.nome, p]));
+  // produto_custos é 1 para 1: a API pode devolver objeto ou lista.
+  const custo = (p) => {
+    const c = Array.isArray(p.produto_custos) ? p.produto_custos[0] : p.produto_custos;
+    if (!c) throw new Error(`Produto sem custo: ${p.nome}`);
+    return c.custo_centavos;
+  };
+  const funcPor = new Map(funcionarios.map((f) => [f.nome, f.id]));
+  const nomeFunc = new Map(funcionarios.map((f) => [f.id, f.nome]));
+  const out = { caixas: [], vendas: [], itens: [], custos: [], pagamentos: [], movimentos: [] };
+  let numVenda = 0;
+  let numCaixa = 0;
+  let fundo = cfg.fundo;
+
+  function itemNormal(p) {
+    const caixa = segmento === "distribuidora" && p.unidades_caixa && chance(0.45);
+    if (caixa) {
+      const q = Number(sortear({ 1: 60, 2: 25, 3: 9, 4: 4, 5: 2 }));
+      return { p, modo: "CX", qtdMil: q * 1000, baseMil: q * p.unidades_caixa * 1000, preco: p.preco_caixa_centavos, total: q * p.preco_caixa_centavos, custoUn: custo(p) * p.unidades_caixa };
+    }
+    let qtdMil;
+    if (p.unidade === "KG") {
+      const [a, b] = cfg.quilos?.[p.nome] ?? [0.3, 1.5];
+      qtdMil = Math.round(entre(a, b) * 1000);
+    } else if (segmento === "distribuidora") {
+      qtdMil = Number(sortear({ 1: 20, 2: 18, 3: 10, 4: 8, 6: 12, 8: 5, 10: 4, 12: 6 })) * 1000;
+    } else {
+      qtdMil = Number(sortear({ 1: 75, 2: 18, 3: 7 })) * 1000;
+    }
+    return { p, modo: "UN", qtdMil, baseMil: qtdMil, preco: p.preco_centavos, total: totalItem(qtdMil, p.preco_centavos), custoUn: custo(p) };
+  }
+
+  function itemCombustivel(diasAtras) {
+    const nome = sortear(cfg.combustiveis);
+    const p = porNome.get(nome);
+    const bico = bicos.find((b) => b.tanques.produto_id === p.id);
+    const antigo = diasAtras > 45;
+    const preco = antigo ? cfg.precoAntigo[nome] : p.preco_centavos;
+    const custoUn = custo(p) - (antigo ? 8 : 0);
+    let qtdMil;
+    let total;
+    if (chance(0.18)) {
+      qtdMil = inteiro(nome === "Diesel S10" ? 40000 : 20000, nome === "Diesel S10" ? 150000 : 50000);
+      total = totalItem(qtdMil, preco);
+    } else {
+      total = Number(sortear(nome === "Diesel S10" ? cfg.valoresDiesel : cfg.valores));
+      qtdMil = Math.floor((total * 1000) / preco);
+    }
+    return { p, modo: "UN", qtdMil, baseMil: qtdMil, preco, total, custoUn, bicoId: bico.id, tanqueId: bico.tanques.id };
+  }
+
+  function montarItens(diasAtras, fimDeSemana) {
+    if (segmento === "posto") {
+      const itens = [];
+      const soLoja = chance(0.15);
+      if (!soLoja) itens.push(itemCombustivel(diasAtras));
+      if (soLoja || chance(0.12)) {
+        const n = soLoja ? inteiro(1, 3) : 1;
+        const usados = new Set();
+        for (let i = 0; i < n; i++) {
+          const nome = sortear(cfg.produtos);
+          if (usados.has(nome)) continue;
+          usados.add(nome);
+          itens.push(itemNormal(porNome.get(nome)));
+        }
+      }
+      return itens;
+    }
+    const pesos = { ...cfg.produtos };
+    if (segmento === "distribuidora" && fimDeSemana) {
+      for (const k of ["Gelo em cubos 5 kg", "Carvão vegetal 3 kg", "Cerveja lata 350 ml", "Cerveja garrafa 600 ml"]) pesos[k] *= 2;
+    }
+    let n = 1;
+    while (n < (segmento === "distribuidora" ? 5 : 8) && chance(0.55)) n++;
+    const usados = new Set();
+    const itens = [];
+    for (let i = 0; i < n; i++) {
+      const nome = sortear(pesos);
+      if (usados.has(nome)) continue;
+      usados.add(nome);
+      itens.push(itemNormal(porNome.get(nome)));
+    }
+    return itens;
+  }
+
+  function recebidoEmDinheiro(valor) {
+    const tipo = sortear({ exato: 35, 1000: 25, 5000: 25, 10000: 15 });
+    if (tipo === "exato") return valor;
+    const passo = Number(tipo);
+    return Math.max(valor, Math.ceil(valor / passo) * passo);
+  }
+
+  for (let d = DIAS; d >= 0; d--) {
+    const { semana, inicio } = dia(d);
+    const crescimento = 0.88 + 0.24 * ((DIAS - d) / DIAS);
+    const ruido = entre(0.85, 1.15);
+    const fimDeSemana = semana === 0 || semana >= 5;
+
+    for (const [hIni, hFim, quem] of cfg.turnos(semana)) {
+      const abertoEm = inicio + hIni * 36e5 - inteiro(2, 12) * 6e4;
+      if (abertoEm > AGORA) continue;
+      const fechadoEm = inicio + hFim * 36e5 + inteiro(3, 15) * 6e4;
+      const aberto = fechadoEm > AGORA; // turno de agora: o caixa fica aberto
+      const operadorId = ids[quem];
+      const caixaId = randomUUID();
+      numCaixa++;
+      const frentistas = cfg.funcionarios.filter((f) => f.turno === quem).map((f) => funcPor.get(f.nome));
+
+      const r = {
+        vendas: 0, total: 0, descontos: 0, sup: 0, sang: 0,
+        porForma: { pix: 0, dinheiro: 0, debito: 0, credito: 0, prazo: 0 },
+        func: new Map(),
+      };
+      let gaveta = fundo;
+      const movs = [];
+      if (chance(0.06)) {
+        movs.push({ tipo: "suprimento", valor: 5000, motivo: "Troco em moedas", em: abertoEm + 5 * 6e4 });
+        r.sup += 5000;
+        gaveta += 5000;
+      }
+
+      // horários das vendas do turno
+      const horarios = [];
+      for (let h = hIni; h < hFim; h++) {
+        const base = cfg.porHora[h] ?? 2;
+        const n = poisson(base * cfg.semana[semana] * crescimento * ruido * 0.9);
+        for (let i = 0; i < n; i++) horarios.push(inicio + h * 36e5 + Math.floor(rand() * 36e5));
+      }
+      horarios.sort((a, b) => a - b);
+
+      for (const em of horarios) {
+        if (em > AGORA - 6e4) break;
+        const itens = montarItens(d, fimDeSemana);
+        if (!itens.length) continue;
+        const subtotal = itens.reduce((s, i) => s + i.total, 0);
+        const temComb = itens.some((i) => i.bicoId);
+
+        let funcionarioId = null;
+        if (temComb) funcionarioId = frentistas[inteiro(0, frentistas.length - 1)];
+        else if (segmento === "distribuidora" && frentistas.length && chance(0.5)) funcionarioId = frentistas[0];
+
+        let forma = sortear(cfg.formas);
+        let cliente = null;
+        let entrega = false;
+        let taxa = 0;
+        if (segmento === "distribuidora" && chance(0.22)) {
+          entrega = true;
+          cliente = clientes[inteiro(0, clientes.length - 1)];
+          taxa = Number(sortear({ 500: 4, 700: 3, 800: 2, 1000: 1 }));
+        }
+        if (forma === "prazo") cliente ??= clientes[inteiro(0, clientes.length - 1)];
+
+        let desconto = 0;
+        if (subtotal > 2000 && chance(0.03)) {
+          desconto = subtotal % 100 || inteiro(1, 5) * 100;
+          desconto = Math.min(desconto, Math.floor(subtotal * 0.05));
+        }
+        const total = subtotal - desconto + taxa;
+
+        // pagamentos (4% dividem Pix + dinheiro)
+        const pags = [];
+        if (total > 3000 && forma !== "prazo" && chance(0.04)) {
+          const dinheiro = Math.floor((total * entre(0.2, 0.6)) / 1000) * 1000 || 1000;
+          pags.push({ forma: "dinheiro", valor: dinheiro, recebido: dinheiro });
+          pags.push({ forma: "pix", valor: total - dinheiro, recebido: total - dinheiro });
+        } else {
+          pags.push({ forma, valor: total, recebido: forma === "dinheiro" ? recebidoEmDinheiro(total) : total });
+        }
+
+        const vendaId = randomUUID();
+        numVenda++;
+        out.vendas.push({
+          id: vendaId, loja_id: lojaId, numero: numVenda, caixa_id: caixaId, operador_id: operadorId,
+          funcionario_id: funcionarioId, cliente_id: cliente?.id ?? null, chave_idempotencia: randomUUID(),
+          subtotal_centavos: subtotal, desconto_centavos: desconto, taxa_entrega_centavos: taxa, total_centavos: total,
+          entrega, endereco_entrega: entrega ? cliente.endereco : null, created_at: iso(em),
+        });
+        for (const i of itens) {
+          const itemId = randomUUID();
+          out.itens.push({
+            id: itemId, loja_id: lojaId, venda_id: vendaId, produto_id: i.p.id, nome: i.p.nome, unidade: i.p.unidade, modo: i.modo,
+            unidades_caixa: i.modo === "CX" ? i.p.unidades_caixa : null, quantidade: (i.qtdMil / 1000).toFixed(3),
+            quantidade_base: (i.baseMil / 1000).toFixed(3), preco_unitario_centavos: i.preco, total_centavos: i.total,
+            combustivel: !!i.bicoId, bico_id: i.bicoId ?? null, tanque_id: i.tanqueId ?? null,
+          });
+          out.custos.push({ item_id: itemId, loja_id: lojaId, custo_unitario_centavos: i.custoUn });
+        }
+        for (const p of pags) {
+          out.pagamentos.push({ loja_id: lojaId, venda_id: vendaId, forma: p.forma, valor_centavos: p.valor, recebido_centavos: p.recebido, troco_centavos: p.recebido - p.valor });
+          r.porForma[p.forma] += p.valor;
+          if (p.forma === "dinheiro") gaveta += p.valor;
+        }
+
+        r.vendas++;
+        r.total += total;
+        r.descontos += desconto;
+        if (funcionarioId) {
+          const f = r.func.get(funcionarioId) ?? { vendas: 0, total: 0, litrosMil: 0, abastecimentos: 0, porForma: {} };
+          f.vendas++;
+          f.total += total;
+          for (const i of itens) {
+            if (!i.bicoId) continue;
+            f.litrosMil += i.qtdMil;
+            f.abastecimentos++;
+          }
+          for (const p of pags) f.porForma[p.forma] = (f.porForma[p.forma] ?? 0) + p.valor;
+          r.func.set(funcionarioId, f);
+        }
+
+        // gaveta cheia: sangria para o cofre
+        if (gaveta > cfg.limiteGaveta) {
+          const valor = Math.floor((gaveta - fundo) / 5000) * 5000;
+          if (valor > 0) {
+            movs.push({ tipo: "sangria", valor, motivo: "Cofre", em: em + inteiro(1, 5) * 6e4 });
+            r.sang += valor;
+            gaveta -= valor;
+          }
+        }
+      }
+
+      for (const m of movs) {
+        if (m.em > AGORA) continue;
+        out.movimentos.push({ loja_id: lojaId, caixa_id: caixaId, tipo: m.tipo, valor_centavos: m.valor, motivo: m.motivo, criado_por: operadorId, created_at: iso(m.em) });
+      }
+
+      const caixa = { id: caixaId, loja_id: lojaId, numero: numCaixa, operador_id: operadorId, fundo_centavos: fundo, aberto_em: iso(abertoEm) };
+      if (aberto) {
+        out.caixas.push({ ...caixa, status: "aberto" });
+        continue;
+      }
+
+      const esperado = fundo + r.porForma.dinheiro + r.sup - r.sang;
+      const diferenca = chance(0.8) ? 0 : chance(0.6) ? -inteiro(5, 50) * 10 : chance(0.6) ? inteiro(1, 20) * 10 : -inteiro(50, 200) * 10;
+      const contado = Math.max(0, esperado + diferenca);
+      const deixado = Math.min(cfg.fundo, contado);
+      const porFuncionario = [...r.func.entries()]
+        .map(([id, f]) => ({
+          funcionario_id: id, nome: nomeFunc.get(id), vendas: f.vendas, total: f.total,
+          litros: f.litrosMil / 1000, abastecimentos: f.abastecimentos, por_forma: f.porForma,
+        }))
+        .sort((a, b) => (a.nome < b.nome ? -1 : 1));
+      out.caixas.push({
+        ...caixa,
+        status: "fechado",
+        fechado_em: iso(fechadoEm),
+        fechado_por: operadorId,
+        contado_centavos: contado,
+        esperado_centavos: esperado,
+        diferenca_centavos: contado - esperado,
+        deixado_centavos: deixado,
+        observacao: contado < esperado - 500 ? "Faltou dinheiro; conferir com o operador" : null,
+        resumo: {
+          caixa_id: caixaId, numero: numCaixa, fundo, vendas: r.vendas, total_vendido: r.total, descontos: r.descontos,
+          por_forma: r.porForma, suprimentos: r.sup, sangrias: r.sang, dinheiro_esperado: esperado,
+          por_funcionario: porFuncionario, contado, diferenca: contado - esperado, deixado,
+        },
+      });
+      fundo = deixado; // o próximo caixa abre com o que ficou na gaveta
+    }
+  }
+  return { ...out, numVenda, numCaixa };
+}
+
+// ── Passo 4: conferir com o banco ────────────────────────────────────────────
+async function conferir(dono, dados) {
+  const fechados = dados.caixas.filter((c) => c.status === "fechado");
+  const amostra = [fechados[0], fechados[Math.floor(fechados.length / 2)], fechados.at(-1)].filter(Boolean);
+  // O banco reordena as chaves dos objetos JSON: compara com as chaves em ordem.
+  const ordenar = (v) =>
+    Array.isArray(v) ? v.map(ordenar) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, ordenar(v[k])])) : v;
+  const norm = (pf) => JSON.stringify(ordenar([...pf].sort((a, b) => a.funcionario_id.localeCompare(b.funcionario_id))));
+  for (const c of amostra) {
+    const { data, error } = await dono.rpc("resumo_caixa", { p_caixa: c.id });
+    if (error) throw error;
+    const campos = ["vendas", "total_vendido", "descontos", "suprimentos", "sangrias", "dinheiro_esperado"];
+    for (const k of campos) {
+      if (Number(data[k]) !== c.resumo[k]) throw new Error(`Caixa ${c.numero}: ${k} no banco ${data[k]} ≠ gerado ${c.resumo[k]}`);
+    }
+    if (JSON.stringify(data.por_forma) !== JSON.stringify({ ...data.por_forma, ...c.resumo.por_forma })) {
+      throw new Error(`Caixa ${c.numero}: totais por forma diferentes`);
+    }
+    if (norm(data.por_funcionario) !== norm(c.resumo.por_funcionario)) throw new Error(`Caixa ${c.numero}: acerto por funcionário diferente`);
+  }
+  return amostra.length;
+}
+
+// ── Execução ─────────────────────────────────────────────────────────────────
+const inicio = Date.now();
+console.log(`Lojas de demonstração · ${DIAS} dias até ${HOJE} · ${new globalThis.URL(URL).host}`);
+await apagarDemo();
+const ids = { dono: await criarUsuario(DONO), operador: await criarUsuario(OPERADOR) };
+const dono = createClient(URL, PUBLICA, { auth: { persistSession: false } });
+{
+  const { error } = await dono.auth.signInWithPassword({ email: DONO.email, password: SENHA });
+  if (error) throw error;
+}
+
+const resultados = await Promise.all(
+  Object.keys(SEGMENTOS).map(async (segmento) => {
+    const loja = await prepararLoja(dono, segmento, ids);
+    const dados = gerarLoja(loja, ids);
+    await inserir("caixas", dados.caixas, 500);
+    await inserir("vendas", dados.vendas);
+    await inserir("venda_itens", dados.itens);
+    await inserir("venda_item_custos", dados.custos);
+    await inserir("venda_pagamentos", dados.pagamentos);
+    await inserir("caixa_movimentos", dados.movimentos);
+    await admin.from("contadores").upsert([
+      { loja_id: loja.lojaId, chave: "venda", valor: dados.numVenda },
+      { loja_id: loja.lojaId, chave: "caixa", valor: dados.numCaixa },
+    ]);
+    const conferidos = await conferir(dono, dados);
+    const total = dados.vendas.reduce((s, v) => s + v.total_centavos, 0);
+    return { loja: loja.cfg.nome, vendas: dados.vendas.length, caixas: dados.caixas.length, total, conferidos };
+  }),
+);
+
+const brl = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+for (const r of resultados) {
+  console.log(`  ✓ ${r.loja}: ${r.vendas.toLocaleString("pt-BR")} vendas, ${r.caixas} caixas, ${brl(r.total)} · ${r.conferidos} caixas conferidos com o banco`);
+}
+console.log(`\nPronto em ${Math.round((Date.now() - inicio) / 1000)} s.`);
+console.log(`  Dono:     ${DONO.email}`);
+console.log(`  Operador: ${OPERADOR.email}`);
+console.log(`  Senha dos dois: ${SENHA}`);

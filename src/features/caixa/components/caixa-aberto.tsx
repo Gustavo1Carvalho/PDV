@@ -230,6 +230,11 @@ function FecharDialog({
 }) {
   const [estado, acao] = useActionState<EstadoFechamento, FormData>(fecharCaixa, {});
   const [contado, setContado] = useState(0);
+  // Quanto fica na gaveta para o próximo caixa. Enquanto a pessoa não mexe,
+  // acompanha o fundo deste caixa (limitado ao que foi contado).
+  const [deixadoEditado, setDeixadoEditado] = useState<number | null>(null);
+  const deixado = deixadoEditado ?? Math.min(resumo.fundo, contado);
+  const deixadoInvalido = deixado > contado;
   const [concluindo, startTransition] = useTransition();
   const { erros: c, onChange } = useErrosDeCampo(estado.campos);
   const final = estado.ok ? estado.resumo : undefined;
@@ -283,12 +288,21 @@ function FecharDialog({
               <span className="text-muted-foreground">Diferença</span>
               <Diferenca valor={contado - resumo.dinheiro_esperado} />
             </div>
+            <input type="hidden" name="deixado" value={deixado} />
+            <Field
+              id="deixado-visivel"
+              label="Fica na gaveta para o próximo caixa"
+              erro={deixadoInvalido ? "Não pode ser maior que o dinheiro contado." : c.deixado}
+              dica={contado > 0 && !deixadoInvalido ? `Retirar da gaveta: ${formatBRL(contado - deixado)}. Vira a sugestão de fundo na próxima abertura.` : "Vira a sugestão de fundo na próxima abertura."}
+            >
+              <CurrencyInput id="deixado-visivel" value={deixado} onChange={setDeixadoEditado} />
+            </Field>
             <Field id="observacao" label="Observação" opcional erro={c.observacao}>
               <Input {...ariaCampo("observacao", c.observacao)} placeholder="Ex.: faltou troco de R$ 0,50" />
             </Field>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose}>Voltar</Button>
-              <SubmitButton className="w-auto">Fechar caixa</SubmitButton>
+              <SubmitButton className="w-auto" disabled={deixadoInvalido}>Fechar caixa</SubmitButton>
             </DialogFooter>
           </form>
         )}
@@ -308,6 +322,12 @@ export function ResultadoFechamento({ resumo, rotuloFuncionario }: { resumo: Res
         <li className="flex justify-between py-2 font-medium"><span>Esperado</span><Money value={resumo.dinheiro_esperado} /></li>
         <li className="flex justify-between py-2 font-medium"><span>Contado</span><Money value={resumo.contado ?? 0} /></li>
         <li className="flex justify-between py-2"><span>Diferença</span><Diferenca valor={resumo.diferenca ?? 0} /></li>
+        {resumo.deixado !== undefined && (
+          <>
+            <li className="flex justify-between py-2"><span>Ficou na gaveta (próximo fundo)</span><Money value={resumo.deixado} /></li>
+            <li className="flex justify-between py-2 text-muted-foreground"><span>Retirado da gaveta</span><Money value={(resumo.contado ?? 0) - resumo.deixado} /></li>
+          </>
+        )}
       </ul>
       <ul className="flex flex-col divide-y rounded-lg border px-3">
         {FORMAS.filter((f) => f !== "dinheiro").map((f) => (

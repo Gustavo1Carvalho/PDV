@@ -49,7 +49,7 @@ export function PainelCombustivel({
   if (!combustiveis.length) return null;
 
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border bg-muted/40 p-3" aria-label="Combustíveis">
+    <section className="@container flex flex-col gap-3 rounded-2xl border bg-muted/40 p-3" aria-label="Combustíveis">
       <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
         {combustiveis.map((c) => {
           const b = bicos.find((x) => x.produtoId === c.id);
@@ -60,6 +60,7 @@ export function PainelCombustivel({
               precoLitro={c.preco}
               tanque={b?.tanqueEstoque ?? 0}
               capacidade={b?.tanqueCapacidade ?? 0}
+              medido={b?.tanqueMedido ?? false}
               selected={selecionado === c.id}
               onSelect={() => {
                 setSelecionado(c.id);
@@ -72,7 +73,9 @@ export function PainelCombustivel({
 
       {comb && (
         <form
-          className="grid items-end gap-3 rounded-xl border bg-card p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
+          // Pela largura do painel (não da tela): no tablet, com o carrinho ao lado,
+          // o painel é estreito e os campos quebram em duas linhas.
+          className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-3 rounded-xl border bg-card p-3 @xl:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
           onSubmit={(e) => {
             e.preventDefault();
             adicionar();

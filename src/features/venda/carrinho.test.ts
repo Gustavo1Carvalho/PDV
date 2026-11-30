@@ -23,6 +23,7 @@ const prod = (p: Partial<ProdutoVenda>): ProdutoVenda => ({
   estoque: 10_000,
   estoqueMinimo: 0,
   controlaEstoque: true,
+  estoqueContado: true,
   combustivel: false,
   unidadesCaixa: null,
   precoCaixa: null,

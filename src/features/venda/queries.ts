@@ -1,4 +1,5 @@
 import "server-only";
+import { nomeProprio } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { CupomDados } from "./cupom";
 import type { BicoVenda, Categoria, Funcionario, ProdutoVenda } from "./tipos";
@@ -11,14 +12,14 @@ export async function getCatalogoVenda(lojaId: string) {
   const [produtos, categorias, bicos, funcionarios, loja] = await Promise.all([
     supabase
       .from("produtos")
-      .select("id, nome, codigo_barras, unidade, preco_centavos, estoque, estoque_minimo, controla_estoque, combustivel, unidades_caixa, preco_caixa_centavos, categoria_id")
+      .select("id, nome, codigo_barras, unidade, preco_centavos, estoque, estoque_minimo, estoque_contado_em, controla_estoque, combustivel, unidades_caixa, preco_caixa_centavos, categoria_id")
       .eq("loja_id", lojaId)
       .eq("ativo", true)
       .order("nome"),
     supabase.from("categorias").select("id, nome").eq("loja_id", lojaId).order("ordem").order("nome"),
     supabase
       .from("bicos")
-      .select("id, numero, tanques(produto_id, estoque_litros, capacidade_litros)")
+      .select("id, numero, tanques(produto_id, estoque_litros, capacidade_litros, estoque_contado_em)")
       .eq("loja_id", lojaId)
       .eq("ativo", true)
       .order("numero"),
@@ -39,6 +40,7 @@ export async function getCatalogoVenda(lojaId: string) {
         estoque: mil(p.estoque),
         estoqueMinimo: mil(p.estoque_minimo),
         controlaEstoque: p.controla_estoque,
+        estoqueContado: p.estoque_contado_em !== null,
         combustivel: p.combustivel,
         unidadesCaixa: p.unidades_caixa,
         precoCaixa: p.preco_caixa_centavos,
@@ -48,7 +50,7 @@ export async function getCatalogoVenda(lojaId: string) {
     categorias: (categorias.data ?? []) as Categoria[],
     bicos: (bicos.data ?? []).flatMap((b): BicoVenda[] =>
       b.tanques
-        ? [{ id: b.id, numero: b.numero, produtoId: b.tanques.produto_id, tanqueEstoque: mil(b.tanques.estoque_litros), tanqueCapacidade: mil(b.tanques.capacidade_litros) }]
+        ? [{ id: b.id, numero: b.numero, produtoId: b.tanques.produto_id, tanqueEstoque: mil(b.tanques.estoque_litros), tanqueCapacidade: mil(b.tanques.capacidade_litros), tanqueMedido: b.tanques.estoque_contado_em !== null }]
         : [],
     ),
     funcionarios: (funcionarios.data ?? []) as Funcionario[],
@@ -82,7 +84,7 @@ export async function getCupom(vendaId: string, rotuloFuncionario: string): Prom
     loja: { nome: loja.data?.nome ?? "", cnpj: loja.data?.cnpj ?? null, telefone: loja.data?.telefone ?? null },
     numero: v.numero,
     emitidoEm: v.created_at,
-    operador: operador.data?.nome || "—",
+    operador: operador.data?.nome ? nomeProprio(operador.data.nome) : "—",
     funcionario: funcionario.data ? { rotulo: rotuloFuncionario, nome: funcionario.data.nome } : null,
     cliente: cliente.data?.nome ?? null,
     enderecoEntrega: v.endereco_entrega,

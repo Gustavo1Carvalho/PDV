@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diasRestantes, formatDataHora, formatMes, formatPercent, variacao } from "./format";
+import { diasRestantes, formatDataHora, formatMes, formatPercent, nomeProprio, variacao } from "./format";
 import { MINUS } from "./money";
 
 describe("datas em America/Sao_Paulo", () => {
@@ -34,5 +34,21 @@ describe("percentuais e variação", () => {
     expect(variacao(90, 100).direcao).toBe("down");
     expect(variacao(100, 100).direcao).toBe("flat");
     expect(variacao(50, 0)).toEqual({ pct: null, direcao: "up" });
+  });
+});
+
+describe("nomeProprio", () => {
+  it("tira o tudo-maiúsculo e o tudo-minúsculo", () => {
+    expect(nomeProprio("GUSTAVO CARVALHO")).toBe("Gustavo Carvalho");
+    expect(nomeProprio("maria da silva")).toBe("Maria da Silva");
+    expect(nomeProprio("JOÃO DOS SANTOS E SOUZA")).toBe("João dos Santos e Souza");
+  });
+  it("hífen e apóstrofo", () => {
+    expect(nomeProprio("ANA-LÚCIA D'ÁVILA")).toBe("Ana-Lúcia D'Ávila");
+  });
+  it("respeita quem já escreveu misturado; limpa espaços", () => {
+    expect(nomeProprio("Ronald McDonald")).toBe("Ronald McDonald");
+    expect(nomeProprio("  ZÉ   ")).toBe("Zé");
+    expect(nomeProprio("DE SOUZA")).toBe("De Souza");
   });
 });

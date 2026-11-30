@@ -1,4 +1,5 @@
 import "server-only";
+import { nomeProprio } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { ResumoCaixa } from "@/lib/pagamentos";
 
@@ -16,6 +17,14 @@ export async function getCaixaAberto(lojaId: string, userId: string): Promise<Ca
     .maybeSingle();
   if (error) throw new Error(`Não foi possível carregar o caixa: ${error.message}`);
   return data;
+}
+
+/** Fundo sugerido: o que ficou na gaveta no último fechamento da loja (ou null). */
+export async function getSugestaoFundo(lojaId: string): Promise<number | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("sugestao_fundo", { p_loja: lojaId });
+  if (error) return null; // é só uma sugestão: sem ela, o campo começa em zero
+  return data === null ? null : Number(data);
 }
 
 export async function getResumoCaixa(caixaId: string): Promise<ResumoCaixa> {
@@ -41,7 +50,7 @@ export async function getFechamentos(lojaId: string) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("caixas")
-    .select("id, numero, operador_id, aberto_em, fechado_em, fundo_centavos, esperado_centavos, contado_centavos, diferenca_centavos, resumo")
+    .select("id, numero, operador_id, aberto_em, fechado_em, esperado_centavos, contado_centavos, diferenca_centavos, observacao, resumo")
     .eq("loja_id", lojaId)
     .eq("status", "fechado")
     .order("fechado_em", { ascending: false })
@@ -49,15 +58,34 @@ export async function getFechamentos(lojaId: string) {
   if (error) throw new Error(`Não foi possível carregar os fechamentos: ${error.message}`);
   const lista = data ?? [];
 
+  if (!lista.length) return [];
+
+  // Nomes dos operadores e sangrias/suprimentos de cada caixa (para o detalhe).
   const ids = [...new Set(lista.map((c) => c.operador_id))];
-  const { data: perfis } = ids.length
-    ? await supabase.from("perfis").select("id, nome").in("id", ids)
-    : { data: [] as { id: string; nome: string }[] };
-  const nomePor = new Map((perfis ?? []).map((p) => [p.id, p.nome]));
+  const [{ data: perfis }, { data: movs }] = await Promise.all([
+    supabase.from("perfis").select("id, nome").in("id", ids),
+    supabase
+      .from("caixa_movimentos")
+      .select("id, caixa_id, tipo, valor_centavos, motivo, created_at")
+      .in("caixa_id", lista.map((c) => c.id))
+      .order("created_at"),
+  ]);
+  const nomePor = new Map((perfis ?? []).map((p) => [p.id, nomeProprio(p.nome)]));
+  const movsPor = Map.groupBy(movs ?? [], (m) => m.caixa_id);
 
   return lista.map((c) => ({
-    ...c,
+    id: c.id,
+    numero: c.numero,
     operador: nomePor.get(c.operador_id) || "—",
-    total_vendido: ((c.resumo as { total_vendido?: number } | null)?.total_vendido ?? 0) as number,
+    aberto_em: c.aberto_em,
+    fechado_em: c.fechado_em,
+    esperado_centavos: c.esperado_centavos ?? 0,
+    contado_centavos: c.contado_centavos ?? 0,
+    diferenca_centavos: c.diferenca_centavos ?? 0,
+    observacao: c.observacao,
+    resumo: c.resumo as unknown as ResumoCaixa,
+    movimentos: (movsPor.get(c.id) ?? []).map((m) => ({ id: m.id, tipo: m.tipo, valor_centavos: m.valor_centavos, motivo: m.motivo, created_at: m.created_at })),
   }));
 }
+
+export type Fechamento = Awaited<ReturnType<typeof getFechamentos>>[number];

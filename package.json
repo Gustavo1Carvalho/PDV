@@ -14,7 +14,8 @@
     "db:link": "node --env-file=.env.local scripts/supabase.mjs link",
     "db:push": "node --env-file=.env.local scripts/supabase.mjs push",
     "db:types": "node --env-file=.env.local scripts/supabase.mjs types",
-    "postinstall": "node scripts/copiar-wasm.mjs"
+    "postinstall": "node scripts/copiar-wasm.mjs",
+    "db:demo": "node --env-file=.env.local scripts/demo.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

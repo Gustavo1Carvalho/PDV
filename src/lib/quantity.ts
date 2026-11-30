@@ -3,7 +3,7 @@
  * numeric(12,3) no banco. 1 unidade = 1000; 1,250 kg = 1250.
  */
 
-import type { Centavos } from "./money";
+import { MINUS, type Centavos } from "./money";
 
 export type Unidade = "UN" | "KG" | "L" | "CX";
 
@@ -21,7 +21,8 @@ const SUFIXO: Record<Unidade, string> = { UN: "un", CX: "cx", KG: "kg", L: "L" }
 
 export function formatQuantidade(milesimos: number, unidade: Unidade, { sufixo = true } = {}): string {
   const valor = milesimos / MIL;
-  const corpo = isFracionavel(unidade) ? fmt3.format(valor) : fmt0.format(valor);
+  // Negativo com o sinal de menos tipográfico (regra do design: nunca só pela cor).
+  const corpo = (isFracionavel(unidade) ? fmt3.format(valor) : fmt0.format(valor)).replace("-", MINUS);
   return sufixo ? `${corpo} ${SUFIXO[unidade]}` : corpo;
 }
 

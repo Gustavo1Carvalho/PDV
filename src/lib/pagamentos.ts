@@ -35,4 +35,6 @@ export type ResumoCaixa = {
   }[];
   contado?: number;
   diferenca?: number;
+  /** quanto ficou na gaveta para o próximo caixa */
+  deixado?: number;
 };

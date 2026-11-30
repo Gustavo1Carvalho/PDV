@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { nomeProprio } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Enums, Tables } from "@/types/database";
 
@@ -74,7 +75,7 @@ export const getContexto = cache(async (): Promise<Contexto> => {
 
   return {
     usuario,
-    nome: perfil.data?.nome || usuario.email.split("@")[0],
+    nome: nomeProprio(perfil.data?.nome || usuario.email.split("@")[0]),
     lojas,
     loja,
   };

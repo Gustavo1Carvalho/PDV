@@ -95,10 +95,10 @@ export function PasswordInput(props: React.ComponentProps<typeof Input>) {
   );
 }
 
-export function SubmitButton({ children, className, ...props }: React.ComponentProps<typeof Button>) {
+export function SubmitButton({ children, className, disabled, ...props }: React.ComponentProps<typeof Button>) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" size="lg" disabled={pending} className={cn("w-full", className)} {...props}>
+    <Button type="submit" size="lg" disabled={pending || disabled} className={cn("w-full", className)} {...props}>
       {pending && <Loader2Icon className="animate-spin" />}
       {children}
     </Button>

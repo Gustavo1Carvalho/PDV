@@ -130,8 +130,10 @@ export const Catalogo = forwardRef<
 });
 
 function Tile({ p, mostrarCaixa, onClick }: { p: ProdutoVenda; mostrarCaixa: boolean; onClick: () => void }) {
-  const semEstoque = p.controlaEstoque && p.estoque <= 0;
-  const baixo = p.controlaEstoque && !semEstoque && p.estoque <= p.estoqueMinimo;
+  // Estoque nunca contado: não mostra nada (vermelho só quando zerou de verdade).
+  const mostraEstoque = p.controlaEstoque && p.estoqueContado;
+  const semEstoque = mostraEstoque && p.estoque <= 0;
+  const baixo = mostraEstoque && !semEstoque && p.estoque <= p.estoqueMinimo;
   return (
     <button
       type="button"
@@ -145,7 +147,7 @@ function Tile({ p, mostrarCaixa, onClick }: { p: ProdutoVenda; mostrarCaixa: boo
             {formatBRL(p.preco)}
             {p.unidade !== "UN" && <span className="text-xs font-normal text-muted-foreground">/{p.unidade.toLowerCase()}</span>}
           </span>
-          {p.controlaEstoque && (
+          {mostraEstoque && (
             <span
               className={cn(
                 "num rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground",

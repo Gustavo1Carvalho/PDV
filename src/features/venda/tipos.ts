@@ -13,6 +13,8 @@ export type ProdutoVenda = {
   estoque: number;
   estoqueMinimo: number;
   controlaEstoque: boolean;
+  /** false enquanto o estoque nunca foi contado: não mostra "sem estoque" nem avisa. */
+  estoqueContado: boolean;
   combustivel: boolean;
   unidadesCaixa: number | null;
   precoCaixa: number | null;
@@ -28,6 +30,7 @@ export type BicoVenda = {
   produtoId: string;
   tanqueEstoque: number; // milésimos de litro
   tanqueCapacidade: number; // milésimos de litro
+  tanqueMedido: boolean;
 };
 
 export type Funcionario = { id: string; nome: string; funcao: Enums<"funcao_funcionario"> };

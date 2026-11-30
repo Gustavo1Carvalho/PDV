@@ -35,7 +35,7 @@ async function ListaProdutos() {
   const [produtos, custos] = await Promise.all([
     supabase
       .from("produtos")
-      .select("id, nome, unidade, preco_centavos, estoque, estoque_minimo, combustivel, unidades_caixa, preco_caixa_centavos, categorias(nome, ordem)")
+      .select("id, nome, unidade, preco_centavos, estoque, estoque_minimo, estoque_contado_em, combustivel, unidades_caixa, preco_caixa_centavos, categorias(nome, ordem)")
       .eq("loja_id", loja.id)
       .eq("ativo", true)
       .order("nome"),
@@ -84,7 +84,9 @@ async function ListaProdutos() {
                   const custo = custoPor.get(p.id);
                   const m = custo === undefined ? null : margem(p.preco_centavos, custo);
                   const estoqueMil = Math.round(Number(p.estoque) * 1000);
-                  const baixo = !p.combustivel && Number(p.estoque) <= Number(p.estoque_minimo);
+                  const contado = p.estoque_contado_em !== null;
+                  const zerado = contado && Number(p.estoque) <= 0;
+                  const baixo = contado && !zerado && Number(p.estoque) <= Number(p.estoque_minimo);
                   return (
                     <TableRow key={p.id}>
                       <TableCell className="pl-5">
@@ -109,8 +111,16 @@ async function ListaProdutos() {
                       <TableCell className="text-right">
                         {p.combustivel ? (
                           <span className="text-xs text-muted-foreground">nos tanques</span>
+                        ) : !contado ? (
+                          <span className="text-xs text-muted-foreground">não contado</span>
                         ) : (
-                          <span className={cn("num rounded-md px-1.5 py-0.5 text-sm", baixo && "bg-warning-soft font-medium text-warning")}>
+                          <span
+                            className={cn(
+                              "num rounded-md px-1.5 py-0.5 text-sm",
+                              baixo && "bg-warning-soft font-medium text-warning",
+                              zerado && "bg-negative-soft font-medium text-negative",
+                            )}
+                          >
                             {formatQuantidade(estoqueMil, p.unidade)}
                           </span>
                         )}

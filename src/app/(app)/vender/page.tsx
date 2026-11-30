@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { LockIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AbrirCaixaForm } from "@/features/caixa/components/abrir-caixa-form";
-import { getCaixaAberto } from "@/features/caixa/queries";
+import { getCaixaAberto, getSugestaoFundo } from "@/features/caixa/queries";
 import { VenderTela } from "@/features/venda/components/vender-tela";
 import { getCatalogoVenda } from "@/features/venda/queries";
 import { exigirLoja } from "@/lib/auth";
@@ -27,6 +27,7 @@ async function Venda() {
 
   // Só vende com caixa aberto: abre aqui mesmo, sem trocar de tela.
   if (!caixa) {
+    const sugestao = await getSugestaoFundo(loja.id);
     return (
       <div className="mx-auto flex max-w-md flex-col items-center gap-6 py-10 text-center">
         <span className="grid size-14 place-items-center rounded-2xl bg-muted">
@@ -37,7 +38,7 @@ async function Venda() {
           <p className="text-sm text-muted-foreground">Abra o seu caixa com o fundo de troco para começar a vender.</p>
         </div>
         <div className="w-full rounded-2xl border bg-card p-6 text-left shadow-card">
-          <AbrirCaixaForm />
+          <AbrirCaixaForm sugestao={sugestao} />
         </div>
       </div>
     );

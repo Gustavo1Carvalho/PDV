@@ -53,6 +53,7 @@ export type EstadoFechamento = EstadoForm & { resumo?: ResumoCaixa };
 const fechamentoSchema = z.object({
   caixa_id: z.uuid(),
   contado: centavos("Informe o valor contado na gaveta."),
+  deixado: centavos("Informe quanto fica na gaveta."),
   observacao: z.string().trim().max(500, "Observação muito longa.").optional(),
 });
 
@@ -67,6 +68,7 @@ export async function fecharCaixa(_: EstadoFechamento, fd: FormData): Promise<Es
     p_caixa: parsed.data.caixa_id,
     p_contado_centavos: parsed.data.contado,
     p_observacao: parsed.data.observacao || undefined,
+    p_deixado_centavos: parsed.data.deixado,
   });
   if (error || !data) return { erro: mensagemDoBanco(error) };
 

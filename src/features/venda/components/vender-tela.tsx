@@ -83,7 +83,7 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
 
   // ── Adicionar ───────────────────────────────────────────────────────────────
   function estoqueOk(p: ProdutoVenda, adicional: number) {
-    if (!p.controlaEstoque || p.combustivel) return true;
+    if (!p.controlaEstoque || !p.estoqueContado || p.combustivel) return true;
     const noCarrinho = venda.linhas
       .filter((l) => l.produtoId === p.id)
       .reduce((s, l) => s + (l.modo === "CX" ? l.quantidade * (l.unidadesCaixa ?? 1) : l.quantidade), 0);

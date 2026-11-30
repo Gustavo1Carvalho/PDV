@@ -9,6 +9,7 @@ export function FuelButton({
   precoLitro,
   tanque,
   capacidade,
+  medido = true,
   selected,
   onSelect,
 }: {
@@ -18,11 +19,13 @@ export function FuelButton({
   tanque: number;
   /** capacidade do tanque, em milésimos */
   capacidade: number;
+  /** false enquanto o tanque nunca foi medido: mostra neutro, sem alerta */
+  medido?: boolean;
   selected?: boolean;
   onSelect?: () => void;
 }) {
   const nivel = capacidade > 0 ? tanque / capacidade : 0;
-  const baixo = nivel < 0.15;
+  const baixo = medido && nivel < 0.15;
   return (
     <button
       type="button"
@@ -46,12 +49,18 @@ export function FuelButton({
         <span className="h-1.5 overflow-hidden rounded-full bg-muted">
           <span
             className={cn("block h-full rounded-full bg-foreground/25", baixo && "bg-warning")}
-            style={{ width: `${Math.round(nivel * 100)}%` }}
+            style={{ width: medido ? `${Math.round(Math.max(0, nivel) * 100)}%` : 0 }}
           />
         </span>
         <span className={cn("num text-xs text-muted-foreground", baixo && "font-medium text-warning")}>
-          {baixo ? "Tanque baixo · " : ""}
-          {formatInteiro(Math.floor(tanque / 1000))} L no tanque
+          {!medido ? (
+            "Tanque ainda não medido"
+          ) : (
+            <>
+              {baixo ? "Tanque baixo · " : ""}
+              {formatInteiro(Math.floor(tanque / 1000))} L no tanque
+            </>
+          )}
         </span>
       </span>
     </button>

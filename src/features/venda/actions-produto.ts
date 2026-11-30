@@ -14,7 +14,7 @@ type Resultado = { ok: true; produto: ProdutoVenda } | { ok: false; erro: string
 
 const codigoSchema = z.string().trim().regex(/^[0-9A-Za-z.-]{1,40}$/, "Código de barras inválido.");
 
-const COLUNAS = "id, nome, codigo_barras, unidade, preco_centavos, estoque, estoque_minimo, controla_estoque, combustivel, unidades_caixa, preco_caixa_centavos, categoria_id";
+const COLUNAS = "id, nome, codigo_barras, unidade, preco_centavos, estoque, estoque_minimo, estoque_contado_em, controla_estoque, combustivel, unidades_caixa, preco_caixa_centavos, categoria_id";
 
 type Linha = {
   id: string;
@@ -24,6 +24,7 @@ type Linha = {
   preco_centavos: number;
   estoque: number;
   estoque_minimo: number;
+  estoque_contado_em: string | null;
   controla_estoque: boolean;
   combustivel: boolean;
   unidades_caixa: number | null;
@@ -40,6 +41,7 @@ const paraVenda = (p: Linha): ProdutoVenda => ({
   estoque: Math.round(Number(p.estoque) * 1000),
   estoqueMinimo: Math.round(Number(p.estoque_minimo) * 1000),
   controlaEstoque: p.controla_estoque,
+  estoqueContado: p.estoque_contado_em !== null,
   combustivel: p.combustivel,
   unidadesCaixa: p.unidades_caixa,
   precoCaixa: p.preco_caixa_centavos,
