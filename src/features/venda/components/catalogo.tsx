@@ -40,7 +40,7 @@ export const Catalogo = forwardRef<
   const filtrados = useMemo(() => {
     const q = normalizar(busca.trim());
     return produtos.filter(
-      (p) => (!categoria || p.categoriaId === categoria) && (!q || normalizar(p.nome).includes(q) || p.codigoBarras === busca.trim()),
+      (p) => (!categoria || p.categoriaId === categoria) && (!q || normalizar(p.nome).includes(q) || p.codigos.includes(busca.trim())),
     );
   }, [busca, categoria, produtos]);
 
@@ -48,7 +48,7 @@ export const Catalogo = forwardRef<
     const codigo = busca.trim();
     if (!codigo) return;
     // Leitor de código de barras (código exato, ou só dígitos com 6 ou mais).
-    if (produtos.some((x) => x.codigoBarras === codigo) || /^\d{6,}$/.test(codigo)) {
+    if (produtos.some((x) => x.codigos.includes(codigo)) || /^\d{6,}$/.test(codigo)) {
       onCodigoLido(codigo);
       setBusca("");
       return;

@@ -256,6 +256,32 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"produto_codigos": {
+                  Row: {
+                    "codigo": string,"criado_em": string,"criado_por": string | null,"id": string,"loja_id": string,"produto_id": string,"removido_em": string | null,"removido_por": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "codigo": string,"criado_em"?: string,"criado_por"?: string | null,"id"?: string,"loja_id": string,"produto_id": string,"removido_em"?: string | null,"removido_por"?: string | null
+                  }
+                  Update: {
+                    "codigo"?: string,"criado_em"?: string,"criado_por"?: string | null,"id"?: string,"loja_id"?: string,"produto_id"?: string,"removido_em"?: string | null,"removido_por"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "produto_codigos_loja_id_fkey"
+      columns: ["loja_id"]
+isOneToOne: false
+      referencedRelation: "lojas"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "produto_codigos_loja_id_produto_id_fkey"
+      columns: ["loja_id","produto_id"]
+isOneToOne: false
+      referencedRelation: "produtos"
+      referencedColumns: ["loja_id","id"]
+    }
+                  ]
                 },"produto_custos": {
                   Row: {
                     "custo_centavos": number,"loja_id": string,"produto_id": string,"updated_at": string
@@ -278,14 +304,14 @@ isOneToOne: false
                   ]
                 },"produtos": {
                   Row: {
-                    "ativo": boolean,"categoria_id": string | null,"codigo_balanca": string | null,"codigo_barras": string | null,"codigo_vinculado_em": string | null,"codigo_vinculado_por": string | null,"combustivel": boolean,"controla_estoque": boolean,"created_at": string,"estoque": number,"estoque_contado_em": string | null,"estoque_minimo": number,"id": string,"loja_id": string,"nome": string,"preco_caixa_centavos": number | null,"preco_centavos": number,"unidade": Database["public"]['Enums']["unidade"],"unidades_caixa": number | null,"updated_at": string
+                    "ativo": boolean,"categoria_id": string | null,"codigo_balanca": string | null,"combustivel": boolean,"controla_estoque": boolean,"created_at": string,"estoque": number,"estoque_contado_em": string | null,"estoque_minimo": number,"id": string,"loja_id": string,"nome": string,"preco_caixa_centavos": number | null,"preco_centavos": number,"unidade": Database["public"]['Enums']["unidade"],"unidades_caixa": number | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "ativo"?: boolean,"categoria_id"?: string | null,"codigo_balanca"?: string | null,"codigo_barras"?: string | null,"codigo_vinculado_em"?: string | null,"codigo_vinculado_por"?: string | null,"combustivel"?: boolean,"controla_estoque"?: boolean,"created_at"?: string,"estoque"?: number,"estoque_contado_em"?: string | null,"estoque_minimo"?: number,"id"?: string,"loja_id": string,"nome": string,"preco_caixa_centavos"?: number | null,"preco_centavos": number,"unidade"?: Database["public"]['Enums']["unidade"],"unidades_caixa"?: number | null,"updated_at"?: string
+                    "ativo"?: boolean,"categoria_id"?: string | null,"codigo_balanca"?: string | null,"combustivel"?: boolean,"controla_estoque"?: boolean,"created_at"?: string,"estoque"?: number,"estoque_contado_em"?: string | null,"estoque_minimo"?: number,"id"?: string,"loja_id": string,"nome": string,"preco_caixa_centavos"?: number | null,"preco_centavos": number,"unidade"?: Database["public"]['Enums']["unidade"],"unidades_caixa"?: number | null,"updated_at"?: string
                   }
                   Update: {
-                    "ativo"?: boolean,"categoria_id"?: string | null,"codigo_balanca"?: string | null,"codigo_barras"?: string | null,"codigo_vinculado_em"?: string | null,"codigo_vinculado_por"?: string | null,"combustivel"?: boolean,"controla_estoque"?: boolean,"created_at"?: string,"estoque"?: number,"estoque_contado_em"?: string | null,"estoque_minimo"?: number,"id"?: string,"loja_id"?: string,"nome"?: string,"preco_caixa_centavos"?: number | null,"preco_centavos"?: number,"unidade"?: Database["public"]['Enums']["unidade"],"unidades_caixa"?: number | null,"updated_at"?: string
+                    "ativo"?: boolean,"categoria_id"?: string | null,"codigo_balanca"?: string | null,"combustivel"?: boolean,"controla_estoque"?: boolean,"created_at"?: string,"estoque"?: number,"estoque_contado_em"?: string | null,"estoque_minimo"?: number,"id"?: string,"loja_id"?: string,"nome"?: string,"preco_caixa_centavos"?: number | null,"preco_centavos"?: number,"unidade"?: Database["public"]['Enums']["unidade"],"unidades_caixa"?: number | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -464,7 +490,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "_caixa_autorizado":
+            "_acrescentar_codigo":
+{ Args: { "p_codigo": string,"p_produto": Omit<Database["public"]['Tables']["produtos"]['Row'], Database["public"]['Tables']["produtos"]['ComputedFields']> }; Returns: boolean
+                           },
+"_caixa_autorizado":
 { Args: { "p_caixa": string }; Returns: {
               "aberto_em": string,
 "contado_centavos": number | null,
@@ -524,9 +553,6 @@ isOneToOne: false
               "ativo": boolean,
 "categoria_id": string | null,
 "codigo_balanca": string | null,
-"codigo_barras": string | null,
-"codigo_vinculado_em": string | null,
-"codigo_vinculado_por": string | null,
 "combustivel": boolean,
 "controla_estoque": boolean,
 "created_at": string,
@@ -622,6 +648,9 @@ isOneToOne: false
 "proximo_numero":
 { Args: { "p_chave": string,"p_loja": string }; Returns: number
                            },
+"remover_codigo":
+{ Args: { "p_codigo": string }; Returns: undefined
+                           },
 "resumo_caixa":
 { Args: { "p_caixa": string }; Returns: Json
                            },
@@ -635,7 +664,7 @@ isOneToOne: false
 { Args: { "p_loja": string }; Returns: number
                            },
 "vincular_codigo":
-{ Args: { "p_codigo": string,"p_produto": string }; Returns: undefined
+{ Args: { "p_codigo": string,"p_produto": string }; Returns: boolean
                            }
           }
           Enums: {

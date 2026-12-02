@@ -4,6 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { AbrirCaixaForm } from "@/features/caixa/components/abrir-caixa-form";
+import { AvisoCaixaAntigo } from "@/features/caixa/components/aviso-caixa-antigo";
 import { CaixaAberto } from "@/features/caixa/components/caixa-aberto";
 import { HistoricoFechamentos } from "@/features/caixa/components/historico";
 import { getCaixaAberto, getFechamentos, getMovimentos, getResumoCaixa, getSugestaoFundo } from "@/features/caixa/queries";
@@ -45,6 +46,7 @@ async function CaixaAtual() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Caixa aberto" className="mb-0" />
+      {caixa.diaAnterior && <AvisoCaixaAntigo abertoEm={caixa.aberto_em} comLink={false} />}
       <CaixaAberto caixa={caixa} resumo={resumo} movimentos={movimentos} rotuloFuncionario={SEGMENTO_INFO[loja.segmento].operadorLabel} />
     </div>
   );

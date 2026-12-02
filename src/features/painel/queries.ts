@@ -12,7 +12,26 @@ export type PainelHoje = {
   anterior: { vendas: number; total: number };
   por_forma: Record<FormaPagamento, number>;
   combustiveis: { nome: string; litros: number; total: number }[];
-  caixas_abertos: { caixa_id: string; numero: number; aberto_em: string; operador: string; vendas: number; total: number }[];
+  /**
+   * Caixas de hoje: os abertos e os que abriram, fecharam ou venderam hoje
+   * (abertos primeiro). A soma de total_hoje é sempre igual a "total".
+   */
+  caixas_hoje: {
+    caixa_id: string;
+    numero: number;
+    aberto: boolean;
+    aberto_em: string;
+    fechado_em: string | null;
+    operador: string;
+    /** ainda aberto, desde um dia anterior (esqueceram de fechar) */
+    dia_anterior: boolean;
+    /** vendido hoje neste caixa: a soma dos caixas confere com "Vendido hoje" */
+    vendas_hoje: number;
+    total_hoje: number;
+    /** desde a abertura */
+    vendas: number;
+    total: number;
+  }[];
   ultimas: { venda_id: string; numero: number; criada_em: string; total: number; itens: number; formas: FormaPagamento[] | null }[];
   ja_vendeu: boolean;
 };
@@ -26,6 +45,6 @@ export async function getPainelHoje(lojaId: string): Promise<PainelHoje> {
   return {
     ...p,
     combustiveis: p.combustiveis.map((c) => ({ ...c, litros: Number(c.litros) })),
-    caixas_abertos: p.caixas_abertos.map((c) => ({ ...c, operador: c.operador ? nomeProprio(c.operador) : "—" })),
+    caixas_hoje: p.caixas_hoje.map((c) => ({ ...c, operador: c.operador ? nomeProprio(c.operador) : "—" })),
   };
 }

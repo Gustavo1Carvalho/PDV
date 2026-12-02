@@ -18,6 +18,8 @@ const ROTULO: Record<ItemHistorico["tipo"], string> = {
   descarga: "Descarga",
   medicao: "Medição",
   venda: "Venda",
+  codigo_acrescentado: "Código acrescentado",
+  codigo_removido: "Código removido",
 };
 
 export function HistoricoDialog({ produto, onClose }: { produto: ProdutoGestao | null; onClose: () => void }) {
@@ -50,7 +52,7 @@ function Conteudo({ p }: { p: ProdutoGestao }) {
   return (
     <div className="flex flex-col gap-4">
       <DialogHeader>
-        <DialogTitle>Histórico do estoque</DialogTitle>
+        <DialogTitle>Histórico do produto</DialogTitle>
         <DialogDescription>
           {p.nome} · {p.estoqueContado ? `agora: ${formatQuantidade(p.estoque, unidade)}` : "estoque ainda não contado"}
         </DialogDescription>
@@ -67,8 +69,9 @@ function Conteudo({ p }: { p: ProdutoGestao }) {
       {itens && itens.length > 0 && (
         <ul className="flex flex-col divide-y rounded-lg border">
           {itens.map((h, i) => {
-            const q = Math.round(Number(h.quantidade) * 1000);
+            const q = h.quantidade === null ? null : Math.round(Number(h.quantidade) * 1000);
             const detalhe = [
+              h.codigo,
               h.venda_numero !== null && `venda nº ${h.venda_numero}`,
               h.tanque,
               h.fornecedor,
@@ -76,7 +79,7 @@ function Conteudo({ p }: { p: ProdutoGestao }) {
               h.custo_unitario !== null && `${formatBRL(Number(h.custo_unitario))} cada`,
               h.custo_medio !== null && h.tipo !== "venda" && `custo médio ${formatBRL(Number(h.custo_medio))}`,
               h.motivo,
-              h.usuario && nomeProprio(h.usuario),
+              h.usuario && (h.tipo === "codigo_removido" ? `removido por ${nomeProprio(h.usuario)}` : nomeProprio(h.usuario)),
             ].filter(Boolean);
             return (
               <li key={i} className="flex items-start justify-between gap-3 px-3 py-2.5 text-sm">
@@ -87,10 +90,12 @@ function Conteudo({ p }: { p: ProdutoGestao }) {
                   <span className="text-xs text-pretty text-muted-foreground">{detalhe.join(" · ")}</span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end">
-                  <span className={cn("num font-medium", q < 0 && "text-negative")}>
-                    {q > 0 ? "+" : ""}
-                    {formatQuantidade(q, unidade)}
-                  </span>
+                  {q !== null && (
+                    <span className={cn("num font-medium", q < 0 && "text-negative")}>
+                      {q > 0 ? "+" : ""}
+                      {formatQuantidade(q, unidade)}
+                    </span>
+                  )}
                   {h.saldo !== null && <span className="num text-xs text-muted-foreground">saldo {formatQuantidade(Math.round(Number(h.saldo) * 1000), unidade)}</span>}
                 </span>
               </li>

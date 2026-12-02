@@ -3,6 +3,7 @@
  * valida cada linha antes de enviar, com mensagens por linha.
  */
 import { digitoEan13 } from "@/lib/balanca";
+import { AVISO_CODIGO_ERRADO, FORMATO_CODIGO, codigoSuspeito } from "@/lib/codigo-barras";
 import { escreverCsv, lerCsv } from "@/lib/csv";
 
 export const COLUNAS = [
@@ -68,6 +69,8 @@ export type LinhaLida = {
   unidades_caixa: number | null;
   preco_caixa_centavos: number | null;
   codigo_balanca: string | null;
+  /** não impedem a importação (ex.: dígito verificador que não bate) */
+  avisos: string[];
   erros: string[];
 };
 
@@ -125,7 +128,8 @@ export function lerPlanilha(texto: string, digitosBalanca: number): Planilha {
     if (ucx !== null && unidade === "KG") erros.push("Venda por caixa só para produto em UN.");
 
     const codigo = v("codigo_barras") || null;
-    if (codigo && !/^[0-9A-Za-z.-]{1,40}$/.test(codigo)) erros.push("Código de barras com caracteres inválidos.");
+    if (codigo && !FORMATO_CODIGO.test(codigo)) erros.push("Código de barras com caracteres inválidos.");
+    const avisos = codigo && codigoSuspeito(codigo) ? [AVISO_CODIGO_ERRADO] : [];
     if (codigo) {
       if (codigosVistos.has(codigo)) erros.push(`Código de barras repetido (também na linha ${codigosVistos.get(codigo)}).`);
       else codigosVistos.set(codigo, numero);
@@ -150,6 +154,7 @@ export function lerPlanilha(texto: string, digitosBalanca: number): Planilha {
       preco_caixa_centavos: ok(pcx),
       codigo_balanca: balanca,
       erros,
+      avisos,
     };
   });
   return { linhas, erroGeral: null, colunasIgnoradas: ignoradas };

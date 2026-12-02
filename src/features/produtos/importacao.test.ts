@@ -69,6 +69,15 @@ describe("lerPlanilha", () => {
     expect(p.linhas[1].erros).toEqual(["Código de barras repetido (também na linha 2).", "O código de balança deve ter 4 dígitos."]);
   });
 
+  it("código EAN/UPC com dígito verificador errado: avisa, mas não impede; código interno passa sem aviso", () => {
+    const p = lerPlanilha(["nome;preco;codigo_barras", "Arroz;27,90;7891000315508", "Feijão;8,99;7891000315507", "Pão;1,00;PAO-01"].join("\n"), 4);
+    expect(p.linhas.map((l) => [l.erros, l.avisos])).toEqual([
+      [[], ["Esse código parece estar errado, confira."]],
+      [[], []],
+      [[], []],
+    ]);
+  });
+
   it("sem as colunas obrigatórias, explica", () => {
     expect(lerPlanilha("descricao_curta;valor_x\na;b", 4).erroGeral).toMatch(/“nome” e “preco”/);
   });

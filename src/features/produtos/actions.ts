@@ -4,7 +4,10 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { exigirLoja, temPapel } from "@/lib/auth";
 import { mensagemDoBanco } from "@/lib/erros";
+import { FORMATO_CODIGO } from "@/lib/codigo-barras";
+import { nomeProprio } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
+import type { CodigoProduto } from "./queries";
 
 export type Resultado<T = undefined> = { ok: true; dados: T; mensagem?: string } | { ok: false; erro: string };
 
@@ -17,6 +20,7 @@ const produtoSchema = z.object({
   id: z.uuid().optional(),
   nome: z.string().trim().min(1, "Informe o nome do produto.").max(120, "Nome muito longo (até 120 letras)."),
   categoriaId: z.uuid().nullable(),
+  /** código a ACRESCENTAR (cadastro novo); nunca troca os que o produto já tem */
   codigoBarras: z.string().trim().max(40).nullable(),
   codigoBalanca: z.string().trim().max(6).nullable(),
   unidade: z.enum(["UN", "KG", "L"]),
@@ -58,6 +62,48 @@ export async function salvarProduto(dados: ProdutoInput): Promise<Resultado<{ id
   if (error || !id) return falha(mensagemDoBanco(error));
   refresh();
   return { ok: true, dados: { id }, mensagem: d.id ? "Produto atualizado." : "Produto cadastrado." };
+}
+
+// ── Códigos de barras ────────────────────────────────────────────────────────
+const codigoSchema = z.string().trim().regex(FORMATO_CODIGO, "Código de barras inválido (use só números e letras).");
+
+async function codigosDoProduto(produtoId: string): Promise<CodigoProduto[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("produto_codigos")
+    .select("id, codigo, criado_em, criado_por")
+    .eq("produto_id", produtoId)
+    .is("removido_em", null)
+    .order("criado_em");
+  if (error) throw error;
+  const ids = [...new Set((data ?? []).map((c) => c.criado_por).filter((x): x is string => !!x))];
+  const { data: perfis } = ids.length ? await supabase.from("perfis").select("id, nome").in("id", ids) : { data: [] };
+  const nomePor = new Map((perfis ?? []).map((x) => [x.id, x.nome ? nomeProprio(x.nome) : null]));
+  return (data ?? []).map((c) => ({ id: c.id, codigo: c.codigo, criadoEm: c.criado_em, criadoPor: c.criado_por ? (nomePor.get(c.criado_por) ?? null) : null }));
+}
+
+/** Acrescenta um código ao produto (qualquer papel). Nunca troca os que ele já tem. */
+export async function acrescentarCodigo(produtoId: string, codigo: string): Promise<Resultado<CodigoProduto[]>> {
+  await exigirLoja();
+  if (!z.uuid().safeParse(produtoId).success) return falha("Produto inválido.");
+  const c = codigoSchema.safeParse(codigo);
+  if (!c.success) return falha(c.error.issues[0].message);
+  const supabase = await createClient();
+  const { data: novo, error } = await supabase.rpc("vincular_codigo", { p_produto: produtoId, p_codigo: c.data });
+  if (error) return falha(mensagemDoBanco(error));
+  refresh();
+  return { ok: true, dados: await codigosDoProduto(produtoId), mensagem: novo ? "Código acrescentado." : "O produto já tinha esse código." };
+}
+
+/** Remove um código (só gerente/dono). Fica no histórico quem removeu e quando. */
+export async function removerCodigo(produtoId: string, codigoId: string): Promise<Resultado<CodigoProduto[]>> {
+  await exigirLoja();
+  if (!z.uuid().safeParse(codigoId).success || !z.uuid().safeParse(produtoId).success) return falha("Código inválido.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("remover_codigo", { p_codigo: codigoId });
+  if (error) return falha(mensagemDoBanco(error));
+  refresh();
+  return { ok: true, dados: await codigosDoProduto(produtoId), mensagem: "Código removido. Fica registrado no histórico do produto." };
 }
 
 // ── Estoque ──────────────────────────────────────────────────────────────────
@@ -108,8 +154,9 @@ export async function movimentarEstoque(dados: MovimentoInput): Promise<Resultad
 
 export type ItemHistorico = {
   em: string;
-  tipo: "entrada" | "contagem" | "ajuste" | "descarga" | "medicao" | "venda";
-  quantidade: number;
+  tipo: "entrada" | "contagem" | "ajuste" | "descarga" | "medicao" | "venda" | "codigo_acrescentado" | "codigo_removido";
+  /** null nos eventos de código de barras */
+  quantidade: number | null;
   saldo: number | null;
   custo_unitario: number | null;
   custo_medio: number | null;
@@ -119,6 +166,8 @@ export type ItemHistorico = {
   tanque: string | null;
   usuario: string | null;
   venda_numero: number | null;
+  /** código de barras acrescentado ou removido */
+  codigo: string | null;
 };
 
 export async function historicoEstoque(produtoId: string): Promise<Resultado<ItemHistorico[]>> {

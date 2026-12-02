@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diasRestantes, formatDataHora, formatMes, formatPercent, nomeProprio, variacao } from "./format";
+import { deDiaAnterior, diasRestantes, formatDataHora, formatDiaHora, formatMes, formatPercent, nomeProprio, variacao } from "./format";
 import { MINUS } from "./money";
 
 describe("datas em America/Sao_Paulo", () => {
@@ -50,5 +50,18 @@ describe("nomeProprio", () => {
     expect(nomeProprio("Ronald McDonald")).toBe("Ronald McDonald");
     expect(nomeProprio("  ZÉ   ")).toBe("Zé");
     expect(nomeProprio("DE SOUZA")).toBe("De Souza");
+  });
+});
+
+describe("caixa de dia anterior", () => {
+  it("compara pelo dia de São Paulo, não pelo UTC", () => {
+    // 02/12 00:30 em SP = 02/12 03:30 UTC; 01/12 23:30 em SP = 02/12 02:30 UTC (mesmo dia em UTC!)
+    const agora = "2026-12-02T03:30:00Z";
+    expect(deDiaAnterior("2026-12-02T02:30:00Z", agora)).toBe(true);
+    expect(deDiaAnterior("2026-12-02T03:00:00Z", agora)).toBe(false);
+    expect(deDiaAnterior("2026-11-30T17:51:00Z", agora)).toBe(true);
+  });
+  it("formata dia e hora", () => {
+    expect(formatDiaHora("2026-11-30T17:51:00Z")).toBe("30/11 às 14:51");
   });
 });

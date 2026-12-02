@@ -10,6 +10,7 @@ const dataHoraFmt = new Intl.DateTimeFormat(LOCALE, {
   timeZone: TIMEZONE, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
 });
 const horaFmt = new Intl.DateTimeFormat(LOCALE, { timeZone: TIMEZONE, hour: "2-digit", minute: "2-digit" });
+const diaMesFmt = new Intl.DateTimeFormat(LOCALE, { timeZone: TIMEZONE, day: "2-digit", month: "2-digit" });
 const mesFmt = new Intl.DateTimeFormat(LOCALE, { timeZone: "UTC", month: "long", year: "numeric" });
 const mesCurtoFmt = new Intl.DateTimeFormat(LOCALE, { timeZone: "UTC", month: "long" });
 
@@ -19,6 +20,14 @@ const toDate = (d: DateInput) => (d instanceof Date ? d : new Date(d));
 export const formatData = (d: DateInput) => dataFmt.format(toDate(d));
 export const formatDataHora = (d: DateInput) => dataHoraFmt.format(toDate(d));
 export const formatHora = (d: DateInput) => horaFmt.format(toDate(d));
+/** "30/11 às 14:51" */
+export const formatDiaHora = (d: DateInput) => `${diaMesFmt.format(toDate(d))} às ${horaFmt.format(toDate(d))}`;
+
+/** true se a data é de um dia anterior a hoje (no fuso de São Paulo). */
+export function deDiaAnterior(d: DateInput, agora: DateInput = Date.now()): boolean {
+  const iso = (x: DateInput) => new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE }).format(toDate(x));
+  return iso(d) < iso(agora);
+}
 
 /** "2026-11" → "novembro de 2026" */
 export function formatMes(anoMes: string, { comAno = true } = {}): string {

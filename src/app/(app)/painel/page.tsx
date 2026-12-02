@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowRightIcon, CircleCheckIcon, LockOpenIcon, ShoppingCartIcon } from "lucide-react";
+import { ArrowRightIcon, CircleCheckIcon, LockOpenIcon, ShoppingCartIcon, TriangleAlertIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,12 +11,13 @@ import { Money } from "@/components/shared/money";
 import { StatCard } from "@/components/shared/stat-card";
 import { getPainelHoje, type PainelHoje } from "@/features/painel/queries";
 import { exigirLoja, type LojaDoUsuario } from "@/lib/auth";
-import { formatHora, formatInteiro } from "@/lib/format";
+import { formatDiaHora, formatHora, formatInteiro } from "@/lib/format";
 import { formatBRL } from "@/lib/money";
 import { FORMA_NOME, FORMAS } from "@/lib/pagamentos";
 import { formatQuantidade } from "@/lib/quantity";
 import { SEGMENTO_INFO } from "@/lib/segmentos";
 import { createClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Painel" };
 
@@ -65,6 +66,8 @@ function Hoje({ hoje, posto }: { hoje: PainelHoje; posto: boolean }) {
         </Button>
       </div>
 
+      <AvisoCaixasAntigos hoje={hoje} />
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           label="Vendido hoje"
@@ -82,7 +85,7 @@ function Hoje({ hoje, posto }: { hoje: PainelHoje; posto: boolean }) {
         {posto ? (
           <StatCard label="Litros hoje" value={formatQuantidade(Math.round(litros * 1000), "L")} />
         ) : (
-          <StatCard label="Caixas abertos" value={formatInteiro(hoje.caixas_abertos.length)} />
+          <StatCard label="Caixas abertos" value={formatInteiro(hoje.caixas_hoje.filter((c) => c.aberto).length)} />
         )}
       </div>
 
@@ -90,13 +93,13 @@ function Hoje({ hoje, posto }: { hoje: PainelHoje; posto: boolean }) {
         <div className="grid gap-3 md:grid-cols-2">
           <PorForma hoje={hoje} />
           <Combustiveis hoje={hoje} />
-          <CaixasAbertos hoje={hoje} />
+          <CaixasDeHoje hoje={hoje} />
           <Ultimas hoje={hoje} />
         </div>
       ) : (
         <div className="grid gap-3 lg:grid-cols-3">
           <PorForma hoje={hoje} />
-          <CaixasAbertos hoje={hoje} />
+          <CaixasDeHoje hoje={hoje} />
           <Ultimas hoje={hoje} />
         </div>
       )}
@@ -140,38 +143,57 @@ function PorForma({ hoje }: { hoje: PainelHoje }) {
   );
 }
 
-function CaixasAbertos({ hoje }: { hoje: PainelHoje }) {
+/**
+ * Caixas de hoje: abertos (primeiro) e fechados hoje (em cinza). A soma do
+ * vendido hoje deles é sempre o "Vendido hoje" do topo.
+ */
+function CaixasDeHoje({ hoje }: { hoje: PainelHoje }) {
+  const caixas = hoje.caixas_hoje;
+  const algumAberto = caixas.some((c) => c.aberto);
   return (
     <Cartao
-      titulo={hoje.escopo === "loja" ? "Caixas abertos" : "Seu caixa"}
+      titulo={hoje.escopo === "loja" ? "Caixas de hoje" : "Seus caixas de hoje"}
       acao={
         <Link href="/caixa" className="text-xs text-muted-foreground underline-offset-4 hover:underline">
           Ver caixa
         </Link>
       }
     >
-      {hoje.caixas_abertos.length ? (
-        <ul className="flex flex-col divide-y text-sm">
-          {hoje.caixas_abertos.map((c) => (
-            <li key={c.caixa_id} className="flex items-center justify-between gap-3 py-2.5">
+      {caixas.length > 0 && (
+        <ul className="flex flex-col divide-y text-sm" aria-label="Caixas de hoje">
+          {caixas.map((c) => (
+            <li key={c.caixa_id} className={cn("flex items-center justify-between gap-3 py-2.5", !c.aberto && "text-muted-foreground")}>
               <span className="flex min-w-0 flex-col">
-                <span className="truncate font-medium">{c.operador}</span>
-                <span className="num text-xs text-muted-foreground">
-                  Caixa nº {c.numero} · desde {formatHora(c.aberto_em)}
+                <span className={cn("truncate", c.aberto && "font-medium")}>{c.operador}</span>
+                <span className={cn("num text-xs text-muted-foreground", c.dia_anterior && "font-medium text-warning")}>
+                  Caixa nº {c.numero} ·{" "}
+                  {c.aberto
+                    ? c.dia_anterior
+                      ? `aberto desde ${formatDiaHora(c.aberto_em)}`
+                      : `aberto desde ${formatHora(c.aberto_em)}`
+                    : `${formatHora(c.aberto_em)} – fechado às ${formatHora(c.fechado_em!)}`}
                 </span>
               </span>
               <span className="flex flex-col items-end">
-                <Money value={c.total} className="font-medium" />
+                <Money value={c.total_hoje} className={cn(c.aberto && "font-medium")} />
                 <span className="num text-xs text-muted-foreground">
-                  {c.vendas} {c.vendas === 1 ? "venda" : "vendas"}
+                  {c.vendas_hoje} {c.vendas_hoje === 1 ? "venda hoje" : "vendas hoje"}
                 </span>
+                {c.dia_anterior && <span className="num text-xs text-muted-foreground">{formatBRL(c.total)} desde a abertura</span>}
               </span>
             </li>
           ))}
         </ul>
-      ) : (
+      )}
+      {caixas.length > 1 && (
+        <p className="flex items-center justify-between gap-3 border-t pt-2.5 text-sm">
+          <span className="text-muted-foreground">Total dos caixas hoje</span>
+          <Money value={caixas.reduce((t, c) => t + c.total_hoje, 0)} className="font-medium" />
+        </p>
+      )}
+      {!algumAberto && (
         <div className="flex flex-col items-start gap-3 py-2 text-sm text-muted-foreground">
-          <p>Nenhum caixa aberto agora.</p>
+          <p>{caixas.length ? "Nenhum caixa aberto agora." : "Nenhum caixa hoje ainda."}</p>
           <Button asChild size="sm" variant="outline">
             <Link href="/caixa">
               <LockOpenIcon /> Abrir caixa
@@ -225,6 +247,41 @@ function Ultimas({ hoje }: { hoje: PainelHoje }) {
         <p className="py-2 text-sm text-muted-foreground">Nenhuma venda hoje ainda.</p>
       )}
     </Cartao>
+  );
+}
+
+/**
+ * Caixa esquecido aberto desde um dia anterior. Dono e gerente veem todos
+ * (quem cobra o fechamento); o operador vê o próprio.
+ */
+function AvisoCaixasAntigos({ hoje }: { hoje: PainelHoje }) {
+  const antigos = hoje.caixas_hoje.filter((c) => c.dia_anterior);
+  if (!antigos.length) return null;
+  const meu = hoje.escopo === "meu";
+  return (
+    <div role="alert" className="flex items-start gap-3 rounded-2xl border border-warning/40 bg-warning-soft p-4">
+      <TriangleAlertIcon className="mt-0.5 size-5 shrink-0 text-warning" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+        <p className="font-medium">
+          {meu ? "Seu caixa está aberto desde um dia anterior" : antigos.length === 1 ? "Há um caixa aberto desde um dia anterior" : `Há ${antigos.length} caixas abertos desde dias anteriores`}
+        </p>
+        <ul className="flex flex-col gap-0.5 text-muted-foreground">
+          {antigos.map((c) => (
+            <li key={c.caixa_id} className="num">
+              {meu ? "Caixa" : c.operador + " · caixa"} nº {c.numero}, aberto desde {formatDiaHora(c.aberto_em)} · {formatBRL(c.total)} desde a abertura
+            </li>
+          ))}
+        </ul>
+        <p className="text-muted-foreground">
+          {meu ? "Feche o caixa para conferir o dinheiro e começar o dia certo." : "Peça para fechar o caixa e conferir o dinheiro. As vendas de hoje continuam contando no painel."}
+        </p>
+      </div>
+      {meu && (
+        <Button asChild size="sm" variant="outline" className="shrink-0">
+          <Link href="/caixa">Fechar caixa</Link>
+        </Button>
+      )}
+    </div>
   );
 }
 

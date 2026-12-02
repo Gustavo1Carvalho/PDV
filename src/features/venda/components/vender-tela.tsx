@@ -132,7 +132,7 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
 
   /** Código lido (busca, leitor USB fora da busca ou câmera): produto, etiqueta de balança ou código novo. */
   function lerCodigo(codigo: string) {
-    const p = catalogo.produtos.find((x) => x.codigoBarras === codigo);
+    const p = catalogo.produtos.find((x) => x.codigos.includes(codigo));
     if (p) {
       bipe("ok");
       adicionar(p);

@@ -4,23 +4,23 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { exigirLoja, temPapel } from "@/lib/auth";
 import { mensagemDoBanco } from "@/lib/erros";
+import { FORMATO_CODIGO } from "@/lib/codigo-barras";
 import { createClient } from "@/lib/supabase/server";
 import type { ProdutoVenda } from "./tipos";
 
 /**
- * Código de barras novo durante a venda: vincular a um produto existente
+ * Código de barras novo durante a venda: acrescentar a um produto existente
  * (qualquer papel) ou cadastrar produto rápido (gerente/dono).
  */
 type Resultado = { ok: true; produto: ProdutoVenda } | { ok: false; erro: string };
 
-const codigoSchema = z.string().trim().regex(/^[0-9A-Za-z.-]{1,40}$/, "Código de barras inválido.");
+const codigoSchema = z.string().trim().regex(FORMATO_CODIGO, "Código de barras inválido (use só números e letras).");
 
-const COLUNAS = "id, nome, codigo_barras, codigo_balanca, unidade, preco_centavos, estoque, estoque_minimo, estoque_contado_em, controla_estoque, combustivel, unidades_caixa, preco_caixa_centavos, categoria_id";
+const COLUNAS = "id, nome, codigo_balanca, unidade, preco_centavos, estoque, estoque_minimo, estoque_contado_em, controla_estoque, combustivel, unidades_caixa, preco_caixa_centavos, categoria_id";
 
 type Linha = {
   id: string;
   nome: string;
-  codigo_barras: string | null;
   codigo_balanca: string | null;
   unidade: "UN" | "KG" | "L";
   preco_centavos: number;
@@ -34,10 +34,10 @@ type Linha = {
   categoria_id: string | null;
 };
 
-const paraVenda = (p: Linha): ProdutoVenda => ({
+const paraVenda = (p: Linha, codigos: string[]): ProdutoVenda => ({
   id: p.id,
   nome: p.nome,
-  codigoBarras: p.codigo_barras,
+  codigos,
   codigoBalanca: p.codigo_balanca,
   unidade: p.unidade,
   preco: p.preco_centavos,
@@ -59,13 +59,16 @@ async function exigirGerente() {
 
 async function produtoParaVenda(id: string, lojaId: string) {
   const supabase = await createClient();
-  const { data } = await supabase.from("produtos").select(COLUNAS).eq("id", id).eq("loja_id", lojaId).single();
-  return data ? paraVenda(data as Linha) : null;
+  const [{ data }, { data: codigos }] = await Promise.all([
+    supabase.from("produtos").select(COLUNAS).eq("id", id).eq("loja_id", lojaId).single(),
+    supabase.from("produto_codigos").select("codigo").eq("produto_id", id).is("removido_em", null).order("criado_em"),
+  ]);
+  return data ? paraVenda(data as Linha, (codigos ?? []).map((c) => c.codigo)) : null;
 }
 
 /**
- * Vincula o código lido a um produto existente. Qualquer papel pode (o banco
- * registra quem e quando); operador só vincula em produto que ainda não tem código.
+ * Acrescenta o código lido a um produto existente. Qualquer papel pode (o banco
+ * registra quem e quando). Nunca troca nem apaga o código que o produto já tem.
  */
 export async function vincularCodigo(produtoId: string, codigo: string): Promise<Resultado> {
   const { loja } = await exigirLoja();

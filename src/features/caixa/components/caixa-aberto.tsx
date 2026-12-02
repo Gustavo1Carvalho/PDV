@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/shared/currency-input";
 import { ariaCampo, Field, FormAlert, SubmitButton, useErrosDeCampo } from "@/components/shared/form";
 import { Money } from "@/components/shared/money";
-import { formatHora } from "@/lib/format";
+import { formatDiaHora, formatHora } from "@/lib/format";
 import { ESTADO_INICIAL } from "@/lib/forms";
 import { formatBRL } from "@/lib/money";
 import { FORMA_NOME, FORMAS, type ResumoCaixa } from "@/lib/pagamentos";
@@ -25,7 +25,7 @@ export function CaixaAberto({
   movimentos,
   rotuloFuncionario,
 }: {
-  caixa: { id: string; numero: number; aberto_em: string };
+  caixa: { id: string; numero: number; aberto_em: string; diaAnterior?: boolean };
   resumo: ResumoCaixa;
   movimentos: Movimento[];
   rotuloFuncionario: string;
@@ -37,8 +37,14 @@ export function CaixaAberto({
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Caixa nº <span className="num font-medium text-foreground">{caixa.numero}</span> · aberto às{" "}
-          <span className="num">{formatHora(caixa.aberto_em)}</span>
+          Caixa nº <span className="num font-medium text-foreground">{caixa.numero}</span> ·{" "}
+          {caixa.diaAnterior ? (
+            <span className="num font-medium text-warning">aberto desde {formatDiaHora(caixa.aberto_em)}</span>
+          ) : (
+            <>
+              aberto às <span className="num">{formatHora(caixa.aberto_em)}</span>
+            </>
+          )}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setMovimento("suprimento")}>

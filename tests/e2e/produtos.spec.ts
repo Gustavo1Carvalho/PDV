@@ -99,12 +99,42 @@ test("comércio: cadastro, estoque com custo médio, balança e planilha", async
     await page.getByRole("dialog").getByRole("button", { name: "Registrar ajuste" }).click();
     await expect(linha("Café E2E 500 g")).toContainText("17 un", { timeout: 15_000 });
 
+    // ── Vários códigos: acrescentar (com conferência do dígito) e remover ─
+    const primeiro = ean13("789555000001");
+    const segundo = ean13("789555000002");
+    await acao(page, "Café E2E 500 g", "Editar produto");
+    const cods = page.getByRole("dialog").getByRole("group", { name: "Códigos de barras" });
+    await expect(cods.getByRole("listitem")).toHaveCount(1);
+    await expect(cods.getByRole("listitem")).toContainText(primeiro);
+    const novoCod = cods.getByLabel("Acrescentar código de barras");
+    // dígito verificador errado: avisa e não acrescenta no primeiro toque
+    await novoCod.fill(segundo.slice(0, 12) + ((Number(segundo[12]) + 1) % 10));
+    await expect(cods.getByText("Esse código parece estar errado, confira.")).toBeVisible();
+    await cods.getByRole("button", { name: "Acrescentar", exact: true }).click();
+    await expect(cods.getByRole("button", { name: "Acrescentar mesmo assim" })).toBeVisible();
+    await expect(cods.getByRole("listitem")).toHaveCount(1);
+    // código certo: acrescenta e o primeiro continua
+    await novoCod.fill(segundo);
+    await expect(cods.getByText("Esse código parece estar errado, confira.")).toBeHidden();
+    await novoCod.press("Enter");
+    await expect(cods.getByRole("listitem")).toHaveCount(2, { timeout: 15_000 });
+    await expect(cods).toContainText(primeiro);
+    // remover o primeiro (com confirmação)
+    await cods.getByRole("button", { name: `Remover o código ${primeiro}` }).click();
+    await cods.getByRole("button", { name: "Remover", exact: true }).click();
+    await expect(cods.getByRole("listitem")).toHaveCount(1, { timeout: 15_000 });
+    await expect(cods).toContainText(segundo);
+    await page.keyboard.press("Escape");
+
     // ── Histórico ────────────────────────────────────────────────────────
     await acao(page, "Café E2E 500 g", "Histórico");
     const hist = page.getByRole("dialog");
     await expect(hist.getByText("Atacado E2E", { exact: false })).toBeVisible({ timeout: 15_000 });
     await expect(hist.getByText("Quebra", { exact: false })).toBeVisible();
-    await expect(hist.getByRole("listitem")).toHaveCount(4); // contagem inicial, entrada, contagem, ajuste
+    await expect(hist.getByText("Código removido")).toBeVisible();
+    await expect(hist.getByText(`${primeiro} · removido por`, { exact: false })).toBeVisible();
+    // contagem inicial, entrada, contagem, ajuste, 2 códigos acrescentados, 1 removido
+    await expect(hist.getByRole("listitem")).toHaveCount(7);
     await page.keyboard.press("Escape");
 
     // ── Código de balança na banana ──────────────────────────────────────

@@ -8,7 +8,8 @@ export type Segmento = Enums<"segmento">;
 export type ProdutoVenda = {
   id: string;
   nome: string;
-  codigoBarras: string | null;
+  /** códigos de barras ativos (um produto pode ter vários) */
+  codigos: string[];
   /** produto de quilo com etiqueta da balança */
   codigoBalanca: string | null;
   unidade: "UN" | "KG" | "L";

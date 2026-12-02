@@ -1,9 +1,16 @@
 import "server-only";
-import { nomeProprio } from "@/lib/format";
+import { deDiaAnterior, nomeProprio } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { ResumoCaixa } from "@/lib/pagamentos";
 
-export type CaixaAberto = { id: string; numero: number; fundo_centavos: number; aberto_em: string };
+export type CaixaAberto = {
+  id: string;
+  numero: number;
+  fundo_centavos: number;
+  aberto_em: string;
+  /** aberto num dia anterior: esqueceram de fechar */
+  diaAnterior: boolean;
+};
 
 /** Caixa aberto do usuário nesta loja (ou null). */
 export async function getCaixaAberto(lojaId: string, userId: string): Promise<CaixaAberto | null> {
@@ -16,7 +23,7 @@ export async function getCaixaAberto(lojaId: string, userId: string): Promise<Ca
     .eq("status", "aberto")
     .maybeSingle();
   if (error) throw new Error(`Não foi possível carregar o caixa: ${error.message}`);
-  return data;
+  return data ? { ...data, diaAnterior: deDiaAnterior(data.aberto_em) } : null;
 }
 
 /** Fundo sugerido: o que ficou na gaveta no último fechamento da loja (ou null). */

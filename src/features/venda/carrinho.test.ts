@@ -20,7 +20,7 @@ import type { ProdutoVenda } from "./tipos";
 const prod = (p: Partial<ProdutoVenda>): ProdutoVenda => ({
   id: "p",
   nome: "Produto",
-  codigoBarras: null,
+  codigos: [],
   codigoBalanca: null,
   unidade: "UN",
   preco: 1000,

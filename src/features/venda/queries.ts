@@ -6,16 +6,23 @@ import type { BicoVenda, Categoria, Funcionario, ProdutoVenda } from "./tipos";
 
 const mil = (n: number | string | null | undefined) => Math.round(Number(n ?? 0) * 1000);
 
+function agruparCodigos(linhas: { produto_id: string; codigo: string }[]) {
+  const por = new Map<string, string[]>();
+  for (const c of linhas) por.set(c.produto_id, [...(por.get(c.produto_id) ?? []), c.codigo]);
+  return por;
+}
+
 /** Tudo que a tela de venda precisa, de uma vez. */
 export async function getCatalogoVenda(lojaId: string) {
   const supabase = await createClient();
-  const [produtos, categorias, bicos, funcionarios, loja] = await Promise.all([
+  const [produtos, codigos, categorias, bicos, funcionarios, loja] = await Promise.all([
     supabase
       .from("produtos")
-      .select("id, nome, codigo_barras, codigo_balanca, unidade, preco_centavos, estoque, estoque_minimo, estoque_contado_em, controla_estoque, combustivel, unidades_caixa, preco_caixa_centavos, categoria_id")
+      .select("id, nome, codigo_balanca, unidade, preco_centavos, estoque, estoque_minimo, estoque_contado_em, controla_estoque, combustivel, unidades_caixa, preco_caixa_centavos, categoria_id")
       .eq("loja_id", lojaId)
       .eq("ativo", true)
       .order("nome"),
+    supabase.from("produto_codigos").select("produto_id, codigo").eq("loja_id", lojaId).is("removido_em", null).order("criado_em"),
     supabase.from("categorias").select("id, nome").eq("loja_id", lojaId).order("ordem").order("nome"),
     supabase
       .from("bicos")
@@ -30,15 +37,16 @@ export async function getCatalogoVenda(lojaId: string) {
       .eq("id", lojaId)
       .single(),
   ]);
-  const erro = produtos.error ?? categorias.error ?? bicos.error ?? funcionarios.error ?? loja.error;
+  const erro = produtos.error ?? codigos.error ?? categorias.error ?? bicos.error ?? funcionarios.error ?? loja.error;
   if (erro) throw new Error(`Não foi possível carregar a tela de venda: ${erro.message}`);
 
+  const codigosPor = agruparCodigos(codigos.data ?? []);
   return {
     produtos: (produtos.data ?? []).map(
       (p): ProdutoVenda => ({
         id: p.id,
         nome: p.nome,
-        codigoBarras: p.codigo_barras,
+        codigos: codigosPor.get(p.id) ?? [],
         codigoBalanca: p.codigo_balanca,
         unidade: p.unidade,
         preco: p.preco_centavos,

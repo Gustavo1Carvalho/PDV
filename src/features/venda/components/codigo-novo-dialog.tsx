@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { LinkIcon, PackagePlusIcon, ScanBarcodeIcon, SearchIcon } from "lucide-react";
+import { LinkIcon, PackagePlusIcon, ScanBarcodeIcon, SearchIcon, TriangleAlertIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CurrencyInput } from "@/components/shared/currency-input";
 import { Field, FormAlert } from "@/components/shared/form";
+import { AVISO_CODIGO_ERRADO, codigoSuspeito } from "@/lib/codigo-barras";
 import { formatBRL } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { cadastrarProdutoRapido, vincularCodigo } from "../actions-produto";
@@ -16,9 +17,10 @@ import type { Categoria, ProdutoVenda } from "../tipos";
 const normalizar = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 /**
- * O leitor leu um código que não está cadastrado. Qualquer papel pode vincular
- * a um produto existente (o operador, só em produto ainda sem código); cadastrar
+ * O leitor leu um código que não está cadastrado. Qualquer papel pode acrescentar
+ * o código a um produto existente (nunca troca o código que ele já tem); cadastrar
  * produto rápido é de gerente/dono. O produto entra direto no carrinho.
+ * Código EAN/UPC com dígito verificador errado: avisa antes de deixar seguir.
  */
 export function CodigoNovoDialog({
   codigo,
@@ -47,7 +49,8 @@ export function CodigoNovoDialog({
 }
 
 function Conteudo({ codigo, podeCadastrar, produtos, categorias, onPronto, onClose }: Omit<Parameters<typeof CodigoNovoDialog>[0], "codigo"> & { codigo: string }) {
-  const [modo, setModo] = useState<"escolher" | "vincular" | "cadastrar">("escolher");
+  const suspeito = codigoSuspeito(codigo);
+  const [modo, setModo] = useState<"conferir" | "escolher" | "vincular" | "cadastrar">(suspeito ? "conferir" : "escolher");
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, startSalvar] = useTransition();
 
@@ -55,11 +58,8 @@ function Conteudo({ codigo, podeCadastrar, produtos, categorias, onPronto, onClo
   const [busca, setBusca] = useState("");
   const candidatos = useMemo(() => {
     const q = normalizar(busca.trim());
-    // Operador não troca código existente: só lista produtos sem código.
-    return produtos
-      .filter((p) => !p.combustivel && (podeCadastrar || !p.codigoBarras) && (!q || normalizar(p.nome).includes(q)))
-      .slice(0, 30);
-  }, [busca, produtos, podeCadastrar]);
+    return produtos.filter((p) => !p.combustivel && (!q || normalizar(p.nome).includes(q))).slice(0, 30);
+  }, [busca, produtos]);
 
   // Cadastrar
   const [nome, setNome] = useState("");
@@ -96,11 +96,32 @@ function Conteudo({ codigo, podeCadastrar, produtos, categorias, onPronto, onClo
         </DialogDescription>
       </DialogHeader>
       <FormAlert>{erro}</FormAlert>
+      {suspeito && modo !== "conferir" && (
+        <p className="flex items-center gap-2 text-xs text-warning">
+          <TriangleAlertIcon className="size-3.5 shrink-0" /> {AVISO_CODIGO_ERRADO}
+        </p>
+      )}
 
-      {modo === "escolher" ? (
+      {modo === "conferir" ? (
+        <>
+          <div role="alert" className="flex gap-3 rounded-xl border border-warning/40 bg-warning-soft p-4 text-sm">
+            <TriangleAlertIcon className="mt-0.5 size-5 shrink-0 text-warning" />
+            <span className="flex flex-col gap-1">
+              <span className="font-medium">{AVISO_CODIGO_ERRADO}</span>
+              <span className="text-muted-foreground">
+                O último dígito não bate com os outros. Isso quase sempre é um número digitado errado. Leia o código de novo com o leitor ou confira na embalagem.
+              </span>
+            </span>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setModo("escolher")}>O código está certo, continuar</Button>
+            <Button onClick={onClose} autoFocus>Digitar de novo</Button>
+          </DialogFooter>
+        </>
+      ) : modo === "escolher" ? (
         <>
           <div className={cn("grid gap-3", podeCadastrar && "sm:grid-cols-2")}>
-            <Opcao icone={LinkIcon} titulo="Vincular a um produto existente" texto="O produto já está no sistema, só falta o código." onClick={() => setModo("vincular")} />
+            <Opcao icone={LinkIcon} titulo="Vincular a um produto existente" texto="O produto já está no sistema. O código é acrescentado; os que ele já tem continuam valendo." onClick={() => setModo("vincular")} />
             {podeCadastrar && (
               <Opcao icone={PackagePlusIcon} titulo="Cadastrar produto rápido" texto="Nome, preço e categoria. O resto você completa depois." onClick={() => setModo("cadastrar")} />
             )}
@@ -129,7 +150,11 @@ function Conteudo({ codigo, podeCadastrar, produtos, categorias, onPronto, onClo
                 >
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate font-medium">{p.nome}</span>
-                    {p.codigoBarras && <span className="text-xs text-warning">já tem o código {p.codigoBarras} (será trocado)</span>}
+                    {p.codigos.length > 0 && (
+                      <span className="text-xs text-muted-foreground">
+                        {p.codigos.length === 1 ? `já tem o código ${p.codigos[0]}` : `já tem ${p.codigos.length} códigos`} · este será acrescentado
+                      </span>
+                    )}
                   </span>
                   <span className="num shrink-0 text-sm text-muted-foreground">{formatBRL(p.preco)}</span>
                 </button>

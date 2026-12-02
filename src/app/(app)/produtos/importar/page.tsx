@@ -31,14 +31,14 @@ async function Importar() {
   }
   const supabase = await createClient();
   const [{ data: produtos }, { data: cfg }] = await Promise.all([
-    supabase.from("produtos").select("nome, codigo_barras").eq("loja_id", loja.id).eq("combustivel", false),
+    supabase.from("produtos").select("nome, produto_codigos(codigo, removido_em)").eq("loja_id", loja.id).eq("combustivel", false),
     supabase.from("lojas").select("balanca_digitos_codigo").eq("id", loja.id).single(),
   ]);
   return (
     <ImportarPlanilha
       segmento={loja.segmento}
       digitosBalanca={cfg?.balanca_digitos_codigo ?? 4}
-      existentes={(produtos ?? []).map((p) => ({ nome: p.nome, codigoBarras: p.codigo_barras }))}
+      existentes={(produtos ?? []).map((p) => ({ nome: p.nome, codigos: p.produto_codigos.filter((c) => !c.removido_em).map((c) => c.codigo) }))}
     />
   );
 }

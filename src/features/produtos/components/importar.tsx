@@ -36,7 +36,7 @@ export function ImportarPlanilha({
 }: {
   segmento: Segmento;
   digitosBalanca: number;
-  existentes: { nome: string; codigoBarras: string | null }[];
+  existentes: { nome: string; codigos: string[] }[];
 }) {
   const [arquivo, setArquivo] = useState<string | null>(null);
   const [planilha, setPlanilha] = useState<Planilha | null>(null);
@@ -45,12 +45,13 @@ export function ImportarPlanilha({
   const [enviando, startEnvio] = useTransition();
   const input = useRef<HTMLInputElement>(null);
 
-  const porCodigo = useMemo(() => new Set(existentes.map((e) => e.codigoBarras).filter(Boolean)), [existentes]);
+  const porCodigo = useMemo(() => new Set(existentes.flatMap((e) => e.codigos)), [existentes]);
   const porNome = useMemo(() => new Set(existentes.map((e) => e.nome.toLocaleLowerCase("pt-BR"))), [existentes]);
   const atualiza = (l: Planilha["linhas"][number]) => (l.codigo_barras && porCodigo.has(l.codigo_barras)) || porNome.has(l.nome.toLocaleLowerCase("pt-BR"));
 
   const linhas = planilha?.linhas ?? [];
   const comErro = linhas.filter((l) => l.erros.length);
+  const comAviso = linhas.filter((l) => !l.erros.length && l.avisos.length);
   const novos = linhas.filter((l) => !l.erros.length && !atualiza(l)).length;
   const atualizados = linhas.length - comErro.length - novos;
 
@@ -145,6 +146,7 @@ export function ImportarPlanilha({
                   {" "}· <TriangleAlertIcon className="inline size-3.5 align-[-2px]" /> {formatInteiro(comErro.length)} com erro
                 </span>
               )}
+              {comAviso.length > 0 && <span className="text-warning"> · {formatInteiro(comAviso.length)} com código para conferir</span>}
             </p>
             <Button onClick={importar} disabled={enviando || comErro.length > 0 || !linhas.length}>
               {comErro.length ? "Corrija os erros para importar" : `Importar ${formatInteiro(linhas.length)} produtos`}
@@ -168,8 +170,8 @@ export function ImportarPlanilha({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {/* erros primeiro */}
-                  {[...comErro, ...linhas.filter((l) => !l.erros.length)].map((l) => (
+                  {/* erros primeiro, depois avisos */}
+                  {[...comErro, ...comAviso, ...linhas.filter((l) => !l.erros.length && !l.avisos.length)].map((l) => (
                     <TableRow key={l.linha} className={cn(l.erros.length && "bg-negative-soft/40")}>
                       <TableCell className="num pl-5 text-muted-foreground">{l.linha}</TableCell>
                       <TableCell>
@@ -191,10 +193,13 @@ export function ImportarPlanilha({
                               <li key={e}>{e}</li>
                             ))}
                           </ul>
-                        ) : atualiza(l) ? (
-                          <Badge variant="secondary">Atualiza</Badge>
                         ) : (
-                          <Badge variant="outline">Novo</Badge>
+                          <span className="flex flex-col items-start gap-1">
+                            {atualiza(l) ? <Badge variant="secondary">Atualiza</Badge> : <Badge variant="outline">Novo</Badge>}
+                            {l.avisos.map((a) => (
+                              <span key={a} className="text-xs text-warning">{a}</span>
+                            ))}
+                          </span>
                         )}
                       </TableCell>
                     </TableRow>

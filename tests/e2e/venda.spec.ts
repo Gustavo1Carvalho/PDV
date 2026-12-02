@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import { digitoVerificador } from "../../src/lib/codigo-barras";
 
 /**
  * Fluxo da Fase 2 (comércio): abrir caixa → vender (busca, leitor USB, código
@@ -14,7 +15,10 @@ test.skip(!url || !secret || !publica, "Preencha o .env.local para rodar os test
 test.describe.configure({ mode: "serial" });
 
 const CODIGO_FEIJAO = "7891234567895";
-const CODIGO_NOVO = `789${Date.now().toString().slice(-10)}`;
+const DOZE = `789${Date.now().toString().slice(-9)}`;
+/** EAN-13 válido (com dígito verificador certo) e a mesma coisa digitada errado. */
+const CODIGO_NOVO = DOZE + digitoVerificador(DOZE);
+const CODIGO_ERRADO = DOZE + ((digitoVerificador(DOZE) + 1) % 10);
 
 /** Leitor USB digitando na busca (o próprio campo recebe o código). */
 async function lerNaBusca(page: Page, codigo: string) {
@@ -52,7 +56,8 @@ test("venda completa no comércio, do caixa ao fechamento", async ({ page }, inf
   const { data: lojaId } = await dona.rpc("criar_loja", { p_nome: "Mercadinho E2E", p_segmento: "comercio" });
   // Preparação direta (administrador): pelo app, estoque e código só mudam pelas funções.
   await admin.from("produtos").update({ estoque: 50 }).eq("loja_id", lojaId!);
-  await admin.from("produtos").update({ codigo_barras: CODIGO_FEIJAO }).eq("loja_id", lojaId!).eq("nome", "Feijão carioca 1 kg");
+  const { data: feijao } = await admin.from("produtos").select("id").eq("loja_id", lojaId!).eq("nome", "Feijão carioca 1 kg").single();
+  await admin.from("produto_codigos").insert({ loja_id: lojaId!, produto_id: feijao!.id, codigo: CODIGO_FEIJAO });
 
   try {
     await page.goto("/entrar");
@@ -82,6 +87,13 @@ test("venda completa no comércio, do caixa ao fechamento", async ({ page }, inf
     await page.getByRole("button", { name: "Cliente" }).focus();
     await lerForaDaBusca(page, CODIGO_FEIJAO);
     await expect(carrinho.getByText("Feijão carioca 1 kg")).toBeVisible();
+
+    // ── Código digitado errado (dígito verificador): avisa antes ──────────
+    await busca.focus();
+    await lerNaBusca(page, CODIGO_ERRADO);
+    await expect(page.getByRole("alert").getByText("Esse código parece estar errado, confira.")).toBeVisible();
+    await page.getByRole("button", { name: "Digitar de novo" }).click();
+    await expect(page.getByRole("heading", { name: "Código não cadastrado" })).toBeHidden();
 
     // ── Código não cadastrado: cadastro rápido e já entra no carrinho ─────
     await busca.focus();
@@ -149,6 +161,16 @@ test("venda completa no comércio, do caixa ao fechamento", async ({ page }, inf
     await page.getByRole("button", { name: "Concluir" }).click();
     await expect(page.getByRole("heading", { name: "Histórico de fechamentos" })).toBeVisible();
     await expect(page.getByRole("cell", { name: /confere/ })).toBeVisible({ timeout: 15_000 });
+
+    // ── Painel: o caixa fechado continua em "Caixas de hoje" e soma o dia ─
+    // 49,93 (dinheiro) + 18,49 (Pix) = 68,42
+    await page.goto("/painel");
+    const caixasHoje = page.getByRole("list", { name: "Caixas de hoje" });
+    await expect(caixasHoje.getByRole("listitem")).toHaveCount(1, { timeout: 20_000 });
+    await expect(caixasHoje.getByRole("listitem")).toContainText("fechado às");
+    await expect(caixasHoje.getByRole("listitem")).toContainText(brl("R$ 68,42"));
+    await expect(page.getByText("Vendido hoje").locator("..")).toContainText(brl("R$ 68,42"));
+    await expect(page.getByText("Nenhum caixa aberto agora.")).toBeVisible();
   } finally {
     await admin.from("lojas").delete().eq("id", lojaId!);
     await admin.auth.admin.deleteUser(userId);

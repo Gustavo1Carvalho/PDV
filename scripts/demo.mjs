@@ -3,9 +3,11 @@
  * com ~3 meses de vendas realistas, caixas abertos e fechados, sangrias,
  * clientes, frentistas e códigos de barras.
  *
- * Uso:  npm run db:demo
- * Lê o .env.local. Recria tudo a cada execução (apaga a demo anterior).
- * Opcional: DEMO_DIAS (padrão 90), DEMO_SENHA (padrão demo-balcao-2026).
+ * Uso:  npm run db:demo            recria tudo (apaga a demo anterior)
+ *       npm run db:demo -- --hoje  só completa até agora, sem apagar nada:
+ *                                  fecha caixas esquecidos de dias anteriores
+ *                                  e gera os dias que faltam até este momento
+ * Lê o .env.local. Opcional: DEMO_DIAS (padrão 90), DEMO_SENHA (padrão demo-balcao-2026).
  *
  * As vendas são montadas aqui e gravadas em lote (seria lento demais chamar
  * finalizar_venda 25 mil vezes). Para garantir que os números batem com as
@@ -219,23 +221,33 @@ async function inserir(tabela, linhas, tamanho = 1000) {
   }
 }
 
+/** Dados de uma loja da demo que já existe (para gerar vendas). */
+async function carregarLoja(lojaId, segmento) {
+  const [funcionarios, clientes, produtos, bicos] = await Promise.all([
+    admin.from("funcionarios").select("id, nome").eq("loja_id", lojaId),
+    admin.from("clientes").select("id, nome, endereco").eq("loja_id", lojaId),
+    admin
+      .from("produtos")
+      .select("id, nome, unidade, preco_centavos, estoque_minimo, combustivel, unidades_caixa, preco_caixa_centavos, produto_custos(custo_centavos)")
+      .eq("loja_id", lojaId),
+    admin.from("bicos").select("id, tanques(id, produto_id, capacidade_litros)").eq("loja_id", lojaId),
+  ]);
+  const erro = funcionarios.error ?? clientes.error ?? produtos.error ?? bicos.error;
+  if (erro) throw erro;
+  return { lojaId, cfg: SEGMENTOS[segmento], segmento, funcionarios: funcionarios.data, clientes: clientes.data, produtos: produtos.data, bicos: bicos.data };
+}
+
 async function prepararLoja(dono, segmento, ids) {
   const cfg = SEGMENTOS[segmento];
   const { data: lojaId, error } = await dono.rpc("criar_loja", { p_nome: cfg.nome, p_segmento: segmento, p_telefone: cfg.telefone });
   if (error) throw error;
   await admin.from("lojas").update({ status: "ativa" }).eq("id", lojaId);
   await inserir("membros", [{ loja_id: lojaId, user_id: ids.operador, papel: "operador" }]);
+  if (cfg.funcionarios.length) await inserir("funcionarios", cfg.funcionarios.map(({ nome, funcao }) => ({ loja_id: lojaId, nome, funcao })));
+  await inserir("clientes", cfg.clientes.map((c) => ({ loja_id: lojaId, ...c })));
 
-  const funcionarios = cfg.funcionarios.length
-    ? (await admin.from("funcionarios").insert(cfg.funcionarios.map(({ nome, funcao }) => ({ loja_id: lojaId, nome, funcao }))).select("id, nome")).data
-    : [];
-  const clientes = (await admin.from("clientes").insert(cfg.clientes.map((c) => ({ loja_id: lojaId, ...c }))).select("id, nome, endereco")).data;
-
-  const { data: produtos } = await admin
-    .from("produtos")
-    .select("id, nome, unidade, preco_centavos, estoque_minimo, combustivel, unidades_caixa, preco_caixa_centavos, produto_custos(custo_centavos)")
-    .eq("loja_id", lojaId);
-  const { data: bicos } = await admin.from("bicos").select("id, tanques(id, produto_id, capacidade_litros)").eq("loja_id", lojaId);
+  const loja = await carregarLoja(lojaId, segmento);
+  const { produtos, bicos } = loja;
 
   // Códigos de barras, estoque contado e tanques medidos.
   const contadoEm = iso(AGORA - (DIAS - 5) * 864e5);
@@ -248,7 +260,6 @@ async function prepararLoja(dono, segmento, ids) {
     const { error: e } = await admin
       .from("produtos")
       .update({
-        codigo_barras: p.unidade === "KG" ? null : ean(p.nome),
         codigo_balanca: p.unidade === "KG" ? String(++balanca).padStart(4, "0") : null,
         estoque,
         estoque_contado_em: contadoEm,
@@ -256,6 +267,10 @@ async function prepararLoja(dono, segmento, ids) {
       .eq("id", p.id);
     if (e) throw e;
   }
+  const codigos = produtos
+    .filter((p) => !p.combustivel && p.unidade !== "KG")
+    .map((p) => ({ loja_id: lojaId, produto_id: p.id, codigo: ean(p.nome), criado_por: ids.dono, criado_em: contadoEm }));
+  await inserir("produto_codigos", codigos);
   for (const b of bicos) {
     const prod = produtos.find((p) => p.id === b.tanques.produto_id);
     const nivel = cfg.tanques?.[prod.nome] ?? 0.5;
@@ -265,11 +280,15 @@ async function prepararLoja(dono, segmento, ids) {
       .eq("id", b.tanques.id);
   }
 
-  return { lojaId, cfg, segmento, funcionarios, clientes, produtos, bicos };
+  return loja;
 }
 
 // ── Passo 3: gerar vendas ────────────────────────────────────────────────────
-function gerarLoja(loja, ids) {
+/**
+ * Gera os dias de `inicio.desde` (dias atrás) até hoje, continuando a
+ * numeração e o fundo de troco de onde a loja parou.
+ */
+function gerarLoja(loja, ids, inicio = {}) {
   const { lojaId, cfg, segmento, funcionarios, clientes, produtos, bicos } = loja;
   const porNome = new Map(produtos.map((p) => [p.nome, p]));
   // produto_custos é 1 para 1: a API pode devolver objeto ou lista.
@@ -281,9 +300,9 @@ function gerarLoja(loja, ids) {
   const funcPor = new Map(funcionarios.map((f) => [f.nome, f.id]));
   const nomeFunc = new Map(funcionarios.map((f) => [f.id, f.nome]));
   const out = { caixas: [], vendas: [], itens: [], custos: [], pagamentos: [], movimentos: [] };
-  let numVenda = 0;
-  let numCaixa = 0;
-  let fundo = cfg.fundo;
+  let numVenda = inicio.numVenda ?? 0;
+  let numCaixa = inicio.numCaixa ?? 0;
+  let fundo = inicio.fundo ?? cfg.fundo;
 
   function itemNormal(p) {
     const caixa = segmento === "distribuidora" && p.unidades_caixa && chance(0.45);
@@ -363,7 +382,7 @@ function gerarLoja(loja, ids) {
     return Math.max(valor, Math.ceil(valor / passo) * passo);
   }
 
-  for (let d = DIAS; d >= 0; d--) {
+  for (let d = inicio.desde ?? DIAS; d >= 0; d--) {
     const { semana, inicio } = dia(d);
     const crescimento = 0.88 + 0.24 * ((DIAS - d) / DIAS);
     const ruido = entre(0.85, 1.15);
@@ -557,40 +576,194 @@ async function conferir(dono, dados) {
   return amostra.length;
 }
 
+/**
+ * O painel de hoje confere com as vendas de hoje somadas caixa por caixa
+ * (mesma regra do teste supabase/tests/painel.test.ts).
+ */
+async function conferirPainel(dono, lojaId) {
+  const { data: p, error } = await dono.rpc("painel_hoje", { p_loja: lojaId });
+  if (error) throw error;
+  const inicioHoje = new Date(`${HOJE}T00:00:00-03:00`).toISOString();
+  const { data: vendas, error: e2 } = await admin
+    .from("vendas")
+    .select("caixa_id, total_centavos")
+    .eq("loja_id", lojaId)
+    .eq("status", "concluida")
+    .gte("created_at", inicioHoje)
+    .limit(5000);
+  if (e2) throw e2;
+  const porCaixa = new Map();
+  for (const v of vendas) porCaixa.set(v.caixa_id, (porCaixa.get(v.caixa_id) ?? 0) + v.total_centavos);
+  const soma = [...porCaixa.values()].reduce((s, x) => s + x, 0);
+  if (Number(p.total) !== soma) throw new Error(`Painel de hoje (${p.total}) não confere com a soma dos caixas (${soma})`);
+  // o cartão "Caixas de hoje" soma exatamente o total do dia
+  const somaCartao = p.caixas_hoje.reduce((s, c) => s + Number(c.total_hoje), 0);
+  if (somaCartao !== soma) throw new Error(`Cartão "Caixas de hoje" (${somaCartao}) não confere com o vendido hoje (${soma})`);
+  for (const c of p.caixas_hoje) {
+    if (Number(c.total_hoje) !== (porCaixa.get(c.caixa_id) ?? 0)) throw new Error(`Caixa nº ${c.numero}: "hoje" no painel não confere`);
+  }
+  return { total: soma, vendas: vendas.length, esquecidos: p.caixas_hoje.filter((c) => c.dia_anterior).length };
+}
+
+async function gravar(lojaId, dados) {
+  await inserir("caixas", dados.caixas, 500);
+  await inserir("vendas", dados.vendas);
+  await inserir("venda_itens", dados.itens);
+  await inserir("venda_item_custos", dados.custos);
+  await inserir("venda_pagamentos", dados.pagamentos);
+  await inserir("caixa_movimentos", dados.movimentos);
+  const { error } = await admin.from("contadores").upsert([
+    { loja_id: lojaId, chave: "venda", valor: dados.numVenda },
+    { loja_id: lojaId, chave: "caixa", valor: dados.numCaixa },
+  ]);
+  if (error) throw error;
+}
+
+const diaSP = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(t));
+const diasEntre = (de, ate) => Math.round((Date.parse(ate) - Date.parse(de)) / 864e5);
+
+/**
+ * --hoje: fecha os caixas esquecidos abertos de dias anteriores (com a conta
+ * conferindo) e gera os dias seguintes ao último dia com vendas, até agora.
+ * Não apaga nada.
+ */
+async function completarHoje(dono, ids, lojaId, segmento) {
+  const cfg = SEGMENTOS[segmento];
+  const { data: abertos } = await admin.from("caixas").select("id, numero, aberto_em").eq("loja_id", lojaId).eq("status", "aberto");
+  let fechados = 0;
+  for (const c of abertos ?? []) {
+    if (diaSP(c.aberto_em) >= HOJE) {
+      throw new Error(`${cfg.nome}: já há um caixa aberto hoje (nº ${c.numero}). Feche-o antes, ou rode "npm run db:demo" para recriar tudo.`);
+    }
+    const { data: resumo, error } = await dono.rpc("resumo_caixa", { p_caixa: c.id });
+    if (error) throw error;
+    const esperado = Number(resumo.dinheiro_esperado);
+    const deixado = Math.min(cfg.fundo, esperado);
+    // fecha no fim do turno daquele dia (8 h depois de abrir, no máximo 23:50)
+    const fimDoDia = new Date(`${diaSP(c.aberto_em)}T23:50:00-03:00`).getTime();
+    const fechadoEm = Math.min(Date.parse(c.aberto_em) + 8 * 36e5, fimDoDia);
+    const { error: e2 } = await admin
+      .from("caixas")
+      .update({
+        status: "fechado",
+        fechado_em: iso(fechadoEm),
+        fechado_por: ids.dono,
+        contado_centavos: esperado,
+        esperado_centavos: esperado,
+        diferenca_centavos: 0,
+        deixado_centavos: deixado,
+        resumo: { ...resumo, contado: esperado, diferenca: 0, deixado },
+      })
+      .eq("id", c.id);
+    if (e2) throw e2;
+    fechados++;
+  }
+
+  const [{ data: ultVenda }, { data: ultCaixa }, { data: ultFechado }] = await Promise.all([
+    admin.from("vendas").select("numero, created_at").eq("loja_id", lojaId).order("numero", { ascending: false }).limit(1).maybeSingle(),
+    admin.from("caixas").select("numero").eq("loja_id", lojaId).order("numero", { ascending: false }).limit(1).maybeSingle(),
+    admin
+      .from("caixas")
+      .select("deixado_centavos, contado_centavos")
+      .eq("loja_id", lojaId)
+      .eq("status", "fechado")
+      .order("fechado_em", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  const ultimoDia = ultVenda ? diaSP(ultVenda.created_at) : null;
+  const desde = ultimoDia ? diasEntre(ultimoDia, HOJE) - 1 : 0;
+  if (desde < 0) return { loja: cfg.nome, fechados, vendas: 0, caixas: 0, total: 0, conferidos: 0, nota: "já estava em dia" };
+
+  const loja = await carregarLoja(lojaId, segmento);
+  const dados = gerarLoja(loja, ids, {
+    desde,
+    numVenda: ultVenda?.numero ?? 0,
+    numCaixa: ultCaixa?.numero ?? 0,
+    fundo: ultFechado ? (ultFechado.deixado_centavos ?? ultFechado.contado_centavos) : cfg.fundo,
+  });
+  await gravar(lojaId, dados);
+  const conferidos = await conferir(dono, dados);
+  const total = dados.vendas.reduce((s, v) => s + v.total_centavos, 0);
+  return { loja: cfg.nome, fechados, vendas: dados.vendas.length, caixas: dados.caixas.length, total, conferidos };
+}
+
 // ── Execução ─────────────────────────────────────────────────────────────────
+const SO_HOJE = process.argv.includes("--hoje");
 const inicio = Date.now();
-console.log(`Lojas de demonstração · ${DIAS} dias até ${HOJE} · ${new globalThis.URL(URL).host}`);
-await apagarDemo();
-const ids = { dono: await criarUsuario(DONO), operador: await criarUsuario(OPERADOR) };
+const brl = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+console.log(`Lojas de demonstração · ${SO_HOJE ? "completando até agora" : `${DIAS} dias`} · ${HOJE} · ${new globalThis.URL(URL).host}`);
+
+let ids;
+if (SO_HOJE) {
+  const [d, o] = await Promise.all([acharUsuario(DONO.email), acharUsuario(OPERADOR.email)]);
+  if (!d || !o) {
+    console.error("A demo ainda não existe. Rode primeiro: npm run db:demo");
+    process.exit(1);
+  }
+  ids = { dono: d.id, operador: o.id };
+  semente = Number(HOJE.replace(/-/g, "")) + Math.floor(AGORA / 6e4); // dias novos, vendas novas
+} else {
+  await apagarDemo();
+  ids = { dono: await criarUsuario(DONO), operador: await criarUsuario(OPERADOR) };
+}
 const dono = createClient(URL, PUBLICA, { auth: { persistSession: false } });
 {
   const { error } = await dono.auth.signInWithPassword({ email: DONO.email, password: SENHA });
   if (error) throw error;
 }
 
+const { data: lojasExistentes } = SO_HOJE ? await admin.from("lojas").select("id, segmento, nome").eq("criada_por", ids.dono) : { data: [] };
+
+// --hoje: confere TODAS as lojas antes de mexer em qualquer uma. Um caixa aberto
+// hoje (de alguém testando) impede gerar o dia; nesse caso nada é alterado.
+if (SO_HOJE && lojasExistentes.length) {
+  const { data: abertosHoje } = await admin
+    .from("caixas")
+    .select("numero, loja_id, aberto_em")
+    .in("loja_id", lojasExistentes.map((l) => l.id))
+    .eq("status", "aberto")
+    .gte("aberto_em", new Date(`${HOJE}T00:00:00-03:00`).toISOString());
+  if (abertosHoje?.length) {
+    console.error("Nada foi alterado. Há caixa aberto hoje na demo:");
+    for (const c of abertosHoje) console.error(`  ${lojasExistentes.find((l) => l.id === c.loja_id).nome}: caixa nº ${c.numero}`);
+    console.error('Feche esses caixas pela tela (Caixa → Fechar caixa) e rode de novo, ou rode "npm run db:demo" para recriar tudo.');
+    process.exit(1);
+  }
+}
+
 const resultados = await Promise.all(
   Object.keys(SEGMENTOS).map(async (segmento) => {
-    const loja = await prepararLoja(dono, segmento, ids);
-    const dados = gerarLoja(loja, ids);
-    await inserir("caixas", dados.caixas, 500);
-    await inserir("vendas", dados.vendas);
-    await inserir("venda_itens", dados.itens);
-    await inserir("venda_item_custos", dados.custos);
-    await inserir("venda_pagamentos", dados.pagamentos);
-    await inserir("caixa_movimentos", dados.movimentos);
-    await admin.from("contadores").upsert([
-      { loja_id: loja.lojaId, chave: "venda", valor: dados.numVenda },
-      { loja_id: loja.lojaId, chave: "caixa", valor: dados.numCaixa },
-    ]);
-    const conferidos = await conferir(dono, dados);
-    const total = dados.vendas.reduce((s, v) => s + v.total_centavos, 0);
-    return { loja: loja.cfg.nome, vendas: dados.vendas.length, caixas: dados.caixas.length, total, conferidos };
+    let r;
+    let lojaId;
+    if (SO_HOJE) {
+      lojaId = lojasExistentes.find((l) => l.segmento === segmento)?.id;
+      if (!lojaId) return { loja: SEGMENTOS[segmento].nome, nota: "não encontrada (rode npm run db:demo)" };
+      r = await completarHoje(dono, ids, lojaId, segmento);
+    } else {
+      const loja = await prepararLoja(dono, segmento, ids);
+      lojaId = loja.lojaId;
+      const dados = gerarLoja(loja, ids);
+      await gravar(lojaId, dados);
+      const total = dados.vendas.reduce((s, v) => s + v.total_centavos, 0);
+      r = { loja: loja.cfg.nome, vendas: dados.vendas.length, caixas: dados.caixas.length, total, conferidos: await conferir(dono, dados) };
+    }
+    return { ...r, painel: await conferirPainel(dono, lojaId) };
   }),
 );
 
-const brl = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 for (const r of resultados) {
-  console.log(`  ✓ ${r.loja}: ${r.vendas.toLocaleString("pt-BR")} vendas, ${r.caixas} caixas, ${brl(r.total)} · ${r.conferidos} caixas conferidos com o banco`);
+  if (!r.painel) {
+    console.log(`  ! ${r.loja}: ${r.nota}`);
+    continue;
+  }
+  const partes = [
+    r.fechados ? `${r.fechados} caixa(s) esquecido(s) fechado(s)` : null,
+    r.nota ?? `${r.vendas.toLocaleString("pt-BR")} vendas novas, ${r.caixas} caixas, ${brl(r.total)}`,
+    r.conferidos ? `${r.conferidos} caixas conferidos com o banco` : null,
+    `hoje: ${r.painel.vendas} vendas, ${brl(r.painel.total)} (painel confere com os caixas)`,
+  ].filter(Boolean);
+  console.log(`  ✓ ${r.loja}: ${partes.join(" · ")}`);
 }
 console.log(`\nPronto em ${Math.round((Date.now() - inicio) / 1000)} s.`);
 console.log(`  Dono:     ${DONO.email}`);

@@ -308,11 +308,12 @@ describe("painel_hoje", () => {
 
     const g = await valor<Record<string, unknown>>(gil, "select public.painel_hoje($1)", [mercado]);
     expect(g).toMatchObject({ escopo: "loja", vendas: todas, ja_vendeu: true });
-    const o = await valor<{ escopo: string; vendas: number; total: number; caixas_abertos: { operador: string }[]; ultimas: unknown[]; por_forma: Record<string, number> }>(
+    const o = await valor<{ escopo: string; vendas: number; total: number; caixas_hoje: { operador: string; aberto: boolean }[]; ultimas: unknown[]; por_forma: Record<string, number> }>(
       olivia, "select public.painel_hoje($1)", [mercado]);
     expect(o.escopo).toBe("meu");
     expect(o.vendas).toBe(daOlivia);
-    expect(o.caixas_abertos.map((c) => c.operador)).toEqual(["olivia"]);
+    expect([...new Set(o.caixas_hoje.map((c) => c.operador))]).toEqual(["olivia"]);
+    expect(o.caixas_hoje.filter((c) => c.aberto)).toHaveLength(1);
     expect(o.ultimas.length).toBe(Math.min(6, daOlivia));
     expect(Object.values(o.por_forma).reduce((a, b) => a + b, 0)).toBe(o.total);
   });

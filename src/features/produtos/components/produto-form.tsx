@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { TriangleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -10,12 +11,14 @@ import { Switch } from "@/components/ui/switch";
 import { CurrencyInput } from "@/components/shared/currency-input";
 import { Field, FormAlert } from "@/components/shared/form";
 import { QuantityInput } from "@/components/shared/quantity-input";
+import { AVISO_CODIGO_ERRADO, codigoSuspeito } from "@/lib/codigo-barras";
 import { formatPercent } from "@/lib/format";
 import { formatBRL, margem } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { economiaCaixa } from "@/features/venda/carrinho";
 import { movimentarEstoque, salvarProduto } from "../actions";
 import type { CategoriaGestao, ProdutoGestao } from "../queries";
+import { CodigosProduto } from "./codigos-produto";
 
 const SEM_CATEGORIA = "__nenhuma__";
 
@@ -75,7 +78,9 @@ function Formulario({
   const [unidade, setUnidade] = useState<"UN" | "KG" | "L">(p?.unidade ?? "UN");
   const [preco, setPreco] = useState(p?.preco ?? 0);
   const [custo, setCusto] = useState(p?.custo ?? 0);
-  const [codigoBarras, setCodigoBarras] = useState(p?.codigoBarras ?? "");
+  // só no cadastro: na edição, os códigos têm a seção própria
+  const [codigoBarras, setCodigoBarras] = useState("");
+  const [codigoConferido, setCodigoConferido] = useState<string | null>(null);
   const [codigoBalanca, setCodigoBalanca] = useState(p?.codigoBalanca ?? "");
   const [temCaixa, setTemCaixa] = useState(!!p?.unidadesCaixa);
   const [unidadesCaixa, setUnidadesCaixa] = useState(p?.unidadesCaixa ?? 12);
@@ -91,15 +96,24 @@ function Formulario({
   const economia = temCaixa ? economiaCaixa(unidadesCaixa, preco, precoCaixa) : 0;
   const caixaMaisCara = temCaixa && precoCaixa > 0 && precoCaixa > unidadesCaixa * preco;
 
+  const codigoNovo = p ? "" : codigoBarras.trim();
+  const suspeito = codigoNovo !== "" && codigoSuspeito(codigoNovo);
+
   function salvar(e: React.FormEvent) {
     e.preventDefault();
     setErro(null);
+    // Dígito verificador não bate: avisa antes; o segundo envio confirma.
+    if (suspeito && codigoConferido !== codigoNovo) {
+      setCodigoConferido(codigoNovo);
+      setErro(`${AVISO_CODIGO_ERRADO} Se o código ${codigoNovo} estiver certo, toque de novo em Cadastrar produto.`);
+      return;
+    }
     startSalvar(async () => {
       const r = await salvarProduto({
         id: p?.id,
         nome,
         categoriaId,
-        codigoBarras: codigoBarras.trim() || null,
+        codigoBarras: codigoNovo || null,
         codigoBalanca: unidade === "KG" ? codigoBalanca.trim() || null : null,
         unidade,
         preco,
@@ -184,30 +198,43 @@ function Formulario({
 
       {!combustivel && (
         <>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="prod-codigo" label="Código de barras" opcional>
-              <Input
-                id="prod-codigo"
-                value={codigoBarras}
-                onChange={(e) => setCodigoBarras(e.target.value.replace(/\s/g, ""))}
-                placeholder="Leia com o leitor ou digite"
-                inputMode="numeric"
-                autoComplete="off"
-                onKeyDown={(e) => e.key === "Enter" && e.preventDefault()} // o leitor manda Enter: não envia o formulário
-              />
-            </Field>
-            {unidade === "KG" && mostrarBalanca && (
-              <Field id="prod-balanca" label="Código na balança" opcional dica={`${digitosBalanca} dígitos, igual ao cadastrado na balança.`}>
-                <Input
-                  id="prod-balanca"
-                  value={codigoBalanca}
-                  onChange={(e) => setCodigoBalanca(e.target.value.replace(/\D/g, "").slice(0, digitosBalanca))}
-                  inputMode="numeric"
-                  placeholder={"0".repeat(digitosBalanca - 1) + "1"}
-                />
-              </Field>
-            )}
-          </div>
+          {p && <CodigosProduto produtoId={p.id} iniciais={p.codigos} podeRemover />}
+
+          {(!p || (unidade === "KG" && mostrarBalanca)) && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {!p && (
+                <Field id="prod-codigo" label="Código de barras" opcional dica={suspeito ? undefined : "Depois de cadastrar, você pode acrescentar outros códigos."}>
+                  <Input
+                    id="prod-codigo"
+                    value={codigoBarras}
+                    onChange={(e) => setCodigoBarras(e.target.value.replace(/\s/g, ""))}
+                    placeholder="Leia com o leitor ou digite"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={40}
+                    aria-describedby={suspeito ? "prod-codigo-aviso" : undefined}
+                    onKeyDown={(e) => e.key === "Enter" && e.preventDefault()} // o leitor manda Enter: não envia o formulário
+                  />
+                  {suspeito && (
+                    <p id="prod-codigo-aviso" role="alert" className="flex items-start gap-1.5 text-xs text-warning">
+                      <TriangleAlertIcon className="mt-px size-3.5 shrink-0" /> {AVISO_CODIGO_ERRADO}
+                    </p>
+                  )}
+                </Field>
+              )}
+              {unidade === "KG" && mostrarBalanca && (
+                <Field id="prod-balanca" label="Código na balança" opcional dica={`${digitosBalanca} dígitos, igual ao cadastrado na balança.`}>
+                  <Input
+                    id="prod-balanca"
+                    value={codigoBalanca}
+                    onChange={(e) => setCodigoBalanca(e.target.value.replace(/\D/g, "").slice(0, digitosBalanca))}
+                    inputMode="numeric"
+                    placeholder={"0".repeat(digitosBalanca - 1) + "1"}
+                  />
+                </Field>
+              )}
+            </div>
+          )}
 
           {unidade === "UN" && (
             <div className="flex flex-col gap-3 rounded-xl border p-3">

@@ -94,7 +94,7 @@ export function ProdutosGestao({
       if (filtro === "inativos" ? p.ativo : !p.ativo) return false;
       if (filtro !== "todos" && filtro !== "inativos" && situacao(p) !== filtro) return false;
       if (categoria && p.categoriaId !== categoria) return false;
-      return !q || normalizar(p.nome).includes(q) || p.codigoBarras === busca.trim() || p.codigoBalanca === busca.trim();
+      return !q || normalizar(p.nome).includes(q) || p.codigos.some((c) => c.codigo === busca.trim()) || p.codigoBalanca === busca.trim();
     });
   }, [produtos, busca, categoria, filtro]);
 
@@ -279,9 +279,15 @@ function LinhaProduto({
             {p.combustivel && <Badge variant="outline">Combustível</Badge>}
             {!p.ativo && <Badge variant="secondary">Inativo</Badge>}
           </span>
-          {(p.codigoBarras || p.codigoBalanca) && (
+          {(p.codigos.length > 0 || p.codigoBalanca) && (
             <span className="num text-xs text-muted-foreground">
-              {[p.codigoBarras, p.codigoBalanca && `balança ${p.codigoBalanca}`].filter(Boolean).join(" · ")}
+              {[
+                p.codigos[0]?.codigo,
+                p.codigos.length > 1 && `+${p.codigos.length - 1} ${p.codigos.length === 2 ? "código" : "códigos"}`,
+                p.codigoBalanca && `balança ${p.codigoBalanca}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
           )}
         </span>

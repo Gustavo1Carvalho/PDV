@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { LockIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AbrirCaixaForm } from "@/features/caixa/components/abrir-caixa-form";
+import { AvisoCaixaAntigo } from "@/features/caixa/components/aviso-caixa-antigo";
 import { getCaixaAberto, getSugestaoFundo } from "@/features/caixa/queries";
 import { VenderTela } from "@/features/venda/components/vender-tela";
 import { getCatalogoVenda } from "@/features/venda/queries";
@@ -46,18 +47,25 @@ async function Venda() {
 
   const catalogo = await getCatalogoVenda(loja.id);
   return (
-    <VenderTela
-      config={{
-        lojaId: loja.id,
-        segmento: loja.segmento,
-        papel: loja.papel,
-        vendaSemEstoque: catalogo.vendaSemEstoque,
-        descontoMaxOperador: catalogo.descontoMaxOperador,
-        rotuloFuncionario: SEGMENTO_INFO[loja.segmento].operadorLabel,
-        balanca: catalogo.balanca,
-      }}
-      catalogo={catalogo}
-    />
+    <>
+      {caixa.diaAnterior && (
+        <div className="mb-4">
+          <AvisoCaixaAntigo abertoEm={caixa.aberto_em} />
+        </div>
+      )}
+      <VenderTela
+        config={{
+          lojaId: loja.id,
+          segmento: loja.segmento,
+          papel: loja.papel,
+          vendaSemEstoque: catalogo.vendaSemEstoque,
+          descontoMaxOperador: catalogo.descontoMaxOperador,
+          rotuloFuncionario: SEGMENTO_INFO[loja.segmento].operadorLabel,
+          balanca: catalogo.balanca,
+        }}
+        catalogo={catalogo}
+      />
+    </>
   );
 }
 
