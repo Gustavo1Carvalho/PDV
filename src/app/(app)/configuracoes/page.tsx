@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/layout/page-header";
 import { Funcionarios } from "@/features/funcionarios/components/funcionarios";
+import { BalancaConfig } from "@/features/produtos/components/balanca-config";
 import { ImpressoraConfig } from "@/features/venda/components/impressora-config";
 import { exigirLoja, temPapel } from "@/lib/auth";
 import { SEGMENTO_INFO } from "@/lib/segmentos";
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "Configurações" };
 export default function ConfiguracoesPage() {
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-8">
-      <PageHeader title="Configurações" description="Dados da loja, permissões e convites chegam na Fase 3." className="mb-0" />
+      <PageHeader title="Configurações" description="Impressora, equipe e balança. Dados da loja, permissões e convites chegam na etapa 3D." className="mb-0" />
 
       <Secao titulo="Impressora deste caixa" descricao="Vale só para este computador ou tablet. Cada caixa pode ter a sua.">
         <ImpressoraConfig />
@@ -21,6 +22,10 @@ export default function ConfiguracoesPage() {
 
       <Suspense fallback={<Skeleton className="h-48 rounded-2xl" />}>
         <Equipe />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <Balanca />
       </Suspense>
     </div>
   );
@@ -40,6 +45,34 @@ async function Equipe() {
         lista={data ?? []}
         podeEditar={temPapel(loja.papel, "gerente")}
         funcaoPadrao={loja.segmento === "posto" ? "frentista" : "vendedor"}
+      />
+    </Secao>
+  );
+}
+
+async function Balanca() {
+  const { loja } = await exigirLoja();
+  if (loja.segmento !== "comercio") return null;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("lojas")
+    .select("balanca_prefixo, balanca_digitos_codigo, balanca_tipo, balanca_digitos_valor")
+    .eq("id", loja.id)
+    .single();
+  if (!data) return null;
+  return (
+    <Secao
+      titulo="Etiqueta da balança"
+      descricao="Para produtos pesados na balança com etiqueta (Toledo, Filizola…). Cadastre o código de balança no produto, em Produtos."
+    >
+      <BalancaConfig
+        inicial={{
+          prefixo: data.balanca_prefixo,
+          digitosCodigo: data.balanca_digitos_codigo,
+          tipo: data.balanca_tipo as "preco" | "peso",
+          digitosValor: data.balanca_digitos_valor,
+        }}
+        podeEditar={loja.papel === "dono"}
       />
     </Secao>
   );

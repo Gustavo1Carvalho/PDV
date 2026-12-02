@@ -156,6 +156,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"estoque_movimentos": {
+                  Row: {
+                    "created_at": string,"criado_por": string,"custo_medio_centavos": number | null,"custo_unitario_centavos": number | null,"documento": string | null,"estava_contado": boolean,"fornecedor": string | null,"id": string,"loja_id": string,"motivo": string | null,"produto_id": string,"quantidade": number,"saldo_anterior": number,"saldo_novo": number,"tanque_id": string | null,"tipo": Database["public"]['Enums']["tipo_mov_estoque"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"criado_por": string,"custo_medio_centavos"?: number | null,"custo_unitario_centavos"?: number | null,"documento"?: string | null,"estava_contado": boolean,"fornecedor"?: string | null,"id"?: string,"loja_id": string,"motivo"?: string | null,"produto_id": string,"quantidade": number,"saldo_anterior": number,"saldo_novo": number,"tanque_id"?: string | null,"tipo": Database["public"]['Enums']["tipo_mov_estoque"]
+                  }
+                  Update: {
+                    "created_at"?: string,"criado_por"?: string,"custo_medio_centavos"?: number | null,"custo_unitario_centavos"?: number | null,"documento"?: string | null,"estava_contado"?: boolean,"fornecedor"?: string | null,"id"?: string,"loja_id"?: string,"motivo"?: string | null,"produto_id"?: string,"quantidade"?: number,"saldo_anterior"?: number,"saldo_novo"?: number,"tanque_id"?: string | null,"tipo"?: Database["public"]['Enums']["tipo_mov_estoque"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "estoque_movimentos_loja_id_fkey"
+      columns: ["loja_id"]
+isOneToOne: false
+      referencedRelation: "lojas"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "estoque_movimentos_loja_id_produto_id_fkey"
+      columns: ["loja_id","produto_id"]
+isOneToOne: false
+      referencedRelation: "produtos"
+      referencedColumns: ["loja_id","id"]
+    },{
+      foreignKeyName: "estoque_movimentos_loja_id_tanque_id_fkey"
+      columns: ["loja_id","tanque_id"]
+isOneToOne: false
+      referencedRelation: "tanques"
+      referencedColumns: ["loja_id","id"]
+    }
+                  ]
                 },"funcionarios": {
                   Row: {
                     "ativo": boolean,"created_at": string,"funcao": Database["public"]['Enums']["funcao_funcionario"],"id": string,"loja_id": string,"nome": string,"user_id": string | null
@@ -178,14 +210,14 @@ isOneToOne: false
                   ]
                 },"lojas": {
                   Row: {
-                    "cnpj": string | null,"created_at": string,"criada_por": string | null,"desconto_max_operador": number,"id": string,"nome": string,"segmento": Database["public"]['Enums']["segmento"],"status": Database["public"]['Enums']["status_assinatura"],"telefone": string | null,"teste_ate": string,"updated_at": string,"venda_sem_estoque": Database["public"]['Enums']["politica_estoque"]
+                    "balanca_digitos_codigo": number,"balanca_digitos_valor": number,"balanca_prefixo": string,"balanca_tipo": string,"cnpj": string | null,"created_at": string,"criada_por": string | null,"desconto_max_operador": number,"id": string,"nome": string,"segmento": Database["public"]['Enums']["segmento"],"status": Database["public"]['Enums']["status_assinatura"],"telefone": string | null,"teste_ate": string,"updated_at": string,"venda_sem_estoque": Database["public"]['Enums']["politica_estoque"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "cnpj"?: string | null,"created_at"?: string,"criada_por"?: string | null,"desconto_max_operador"?: number,"id"?: string,"nome": string,"segmento": Database["public"]['Enums']["segmento"],"status"?: Database["public"]['Enums']["status_assinatura"],"telefone"?: string | null,"teste_ate"?: string,"updated_at"?: string,"venda_sem_estoque"?: Database["public"]['Enums']["politica_estoque"]
+                    "balanca_digitos_codigo"?: number,"balanca_digitos_valor"?: number,"balanca_prefixo"?: string,"balanca_tipo"?: string,"cnpj"?: string | null,"created_at"?: string,"criada_por"?: string | null,"desconto_max_operador"?: number,"id"?: string,"nome": string,"segmento": Database["public"]['Enums']["segmento"],"status"?: Database["public"]['Enums']["status_assinatura"],"telefone"?: string | null,"teste_ate"?: string,"updated_at"?: string,"venda_sem_estoque"?: Database["public"]['Enums']["politica_estoque"]
                   }
                   Update: {
-                    "cnpj"?: string | null,"created_at"?: string,"criada_por"?: string | null,"desconto_max_operador"?: number,"id"?: string,"nome"?: string,"segmento"?: Database["public"]['Enums']["segmento"],"status"?: Database["public"]['Enums']["status_assinatura"],"telefone"?: string | null,"teste_ate"?: string,"updated_at"?: string,"venda_sem_estoque"?: Database["public"]['Enums']["politica_estoque"]
+                    "balanca_digitos_codigo"?: number,"balanca_digitos_valor"?: number,"balanca_prefixo"?: string,"balanca_tipo"?: string,"cnpj"?: string | null,"created_at"?: string,"criada_por"?: string | null,"desconto_max_operador"?: number,"id"?: string,"nome"?: string,"segmento"?: Database["public"]['Enums']["segmento"],"status"?: Database["public"]['Enums']["status_assinatura"],"telefone"?: string | null,"teste_ate"?: string,"updated_at"?: string,"venda_sem_estoque"?: Database["public"]['Enums']["politica_estoque"]
                   }
                   Relationships: [
                     
@@ -246,14 +278,14 @@ isOneToOne: false
                   ]
                 },"produtos": {
                   Row: {
-                    "ativo": boolean,"categoria_id": string | null,"codigo_barras": string | null,"combustivel": boolean,"controla_estoque": boolean,"created_at": string,"estoque": number,"estoque_contado_em": string | null,"estoque_minimo": number,"id": string,"loja_id": string,"nome": string,"preco_caixa_centavos": number | null,"preco_centavos": number,"unidade": Database["public"]['Enums']["unidade"],"unidades_caixa": number | null,"updated_at": string
+                    "ativo": boolean,"categoria_id": string | null,"codigo_balanca": string | null,"codigo_barras": string | null,"codigo_vinculado_em": string | null,"codigo_vinculado_por": string | null,"combustivel": boolean,"controla_estoque": boolean,"created_at": string,"estoque": number,"estoque_contado_em": string | null,"estoque_minimo": number,"id": string,"loja_id": string,"nome": string,"preco_caixa_centavos": number | null,"preco_centavos": number,"unidade": Database["public"]['Enums']["unidade"],"unidades_caixa": number | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "ativo"?: boolean,"categoria_id"?: string | null,"codigo_barras"?: string | null,"combustivel"?: boolean,"controla_estoque"?: boolean,"created_at"?: string,"estoque"?: number,"estoque_contado_em"?: string | null,"estoque_minimo"?: number,"id"?: string,"loja_id": string,"nome": string,"preco_caixa_centavos"?: number | null,"preco_centavos": number,"unidade"?: Database["public"]['Enums']["unidade"],"unidades_caixa"?: number | null,"updated_at"?: string
+                    "ativo"?: boolean,"categoria_id"?: string | null,"codigo_balanca"?: string | null,"codigo_barras"?: string | null,"codigo_vinculado_em"?: string | null,"codigo_vinculado_por"?: string | null,"combustivel"?: boolean,"controla_estoque"?: boolean,"created_at"?: string,"estoque"?: number,"estoque_contado_em"?: string | null,"estoque_minimo"?: number,"id"?: string,"loja_id": string,"nome": string,"preco_caixa_centavos"?: number | null,"preco_centavos": number,"unidade"?: Database["public"]['Enums']["unidade"],"unidades_caixa"?: number | null,"updated_at"?: string
                   }
                   Update: {
-                    "ativo"?: boolean,"categoria_id"?: string | null,"codigo_barras"?: string | null,"combustivel"?: boolean,"controla_estoque"?: boolean,"created_at"?: string,"estoque"?: number,"estoque_contado_em"?: string | null,"estoque_minimo"?: number,"id"?: string,"loja_id"?: string,"nome"?: string,"preco_caixa_centavos"?: number | null,"preco_centavos"?: number,"unidade"?: Database["public"]['Enums']["unidade"],"unidades_caixa"?: number | null,"updated_at"?: string
+                    "ativo"?: boolean,"categoria_id"?: string | null,"codigo_balanca"?: string | null,"codigo_barras"?: string | null,"codigo_vinculado_em"?: string | null,"codigo_vinculado_por"?: string | null,"combustivel"?: boolean,"controla_estoque"?: boolean,"created_at"?: string,"estoque"?: number,"estoque_contado_em"?: string | null,"estoque_minimo"?: number,"id"?: string,"loja_id"?: string,"nome"?: string,"preco_caixa_centavos"?: number | null,"preco_centavos"?: number,"unidade"?: Database["public"]['Enums']["unidade"],"unidades_caixa"?: number | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -456,9 +488,16 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"_exigir_gerente":
+{ Args: { "p_loja": string,"p_msg": string }; Returns: undefined
+                           },
 "_exigir_loja_operante":
 { Args: { "p_loja": string }; Returns: {
-              "cnpj": string | null,
+              "balanca_digitos_codigo": number,
+"balanca_digitos_valor": number,
+"balanca_prefixo": string,
+"balanca_tipo": string,
+"cnpj": string | null,
 "created_at": string,
 "criada_por": string | null,
 "desconto_max_operador": number,
@@ -477,23 +516,96 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"_ler_etiqueta":
+{ Args: { "p_codigo": string,"p_loja": Omit<Database["public"]['Tables']["lojas"]['Row'], Database["public"]['Tables']["lojas"]['ComputedFields']> }; Returns: Record<string, unknown>
+                           },
+"_produto_estoque":
+{ Args: { "p_produto": string }; Returns: {
+              "ativo": boolean,
+"categoria_id": string | null,
+"codigo_balanca": string | null,
+"codigo_barras": string | null,
+"codigo_vinculado_em": string | null,
+"codigo_vinculado_por": string | null,
+"combustivel": boolean,
+"controla_estoque": boolean,
+"created_at": string,
+"estoque": number,
+"estoque_contado_em": string | null,
+"estoque_minimo": number,
+"id": string,
+"loja_id": string,
+"nome": string,
+"preco_caixa_centavos": number | null,
+"preco_centavos": number,
+"unidade": Database["public"]['Enums']["unidade"],
+"unidades_caixa": number | null,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "produtos"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"_quantidade_valida":
+{ Args: { "p_nome": string,"p_pode_zero"?: boolean,"p_qtd": number,"p_unidade": Database["public"]['Enums']["unidade"] }; Returns: number
+                           },
 "_resumo_caixa":
 { Args: { "p_caixa": string }; Returns: Json
                            },
+"_tanque_estoque":
+{ Args: { "p_tanque": string }; Returns: {
+              "capacidade_litros": number,
+"created_at": string,
+"estoque_contado_em": string | null,
+"estoque_litros": number,
+"id": string,
+"loja_id": string,
+"nome": string,
+"produto_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "tanques"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "abrir_caixa":
 { Args: { "p_fundo_centavos": number,"p_loja": string }; Returns: string
+                           },
+"ajustar_estoque":
+{ Args: { "p_motivo": string,"p_produto": string,"p_quantidade": number }; Returns: Json
+                           },
+"contar_estoque":
+{ Args: { "p_motivo"?: string,"p_produto": string,"p_quantidade": number }; Returns: Json
                            },
 "criar_loja":
 { Args: { "p_cnpj"?: string,"p_nome": string,"p_segmento": Database["public"]['Enums']["segmento"],"p_telefone"?: string }; Returns: string
                            },
+"descarregar_tanque":
+{ Args: { "p_custo_total_centavos"?: number,"p_documento"?: string,"p_fornecedor"?: string,"p_litros": number,"p_tanque": string }; Returns: Json
+                           },
 "eh_saas_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"entrada_estoque":
+{ Args: { "p_custo_total_centavos"?: number,"p_documento"?: string,"p_fornecedor"?: string,"p_produto": string,"p_quantidade": number }; Returns: Json
                            },
 "fechar_caixa":
 { Args: { "p_caixa": string,"p_contado_centavos": number,"p_deixado_centavos"?: number,"p_observacao"?: string }; Returns: Json
                            },
 "finalizar_venda":
 { Args: { "p_venda": Json }; Returns: Json
+                           },
+"historico_estoque":
+{ Args: { "p_limite"?: number,"p_produto": string }; Returns: Json
+                           },
+"importar_produtos":
+{ Args: { "p_linhas": Json,"p_loja": string }; Returns: Json
+                           },
+"medir_tanque":
+{ Args: { "p_litros": number,"p_motivo"?: string,"p_tanque": string }; Returns: Json
                            },
 "meu_papel":
 { Args: { "p_loja": string }; Returns: Database["public"]['Enums']["papel"]
@@ -513,15 +625,21 @@ isOneToOne: false
 "resumo_caixa":
 { Args: { "p_caixa": string }; Returns: Json
                            },
+"salvar_produto":
+{ Args: { "p": Json }; Returns: string
+                           },
 "semear_catalogo":
 { Args: { "p_loja": string,"p_segmento": Database["public"]['Enums']["segmento"] }; Returns: undefined
                            },
 "sugestao_fundo":
 { Args: { "p_loja": string }; Returns: number
+                           },
+"vincular_codigo":
+{ Args: { "p_codigo": string,"p_produto": string }; Returns: undefined
                            }
           }
           Enums: {
-            "forma_pagamento": "pix"|"dinheiro"|"debito"|"credito"|"prazo","funcao_funcionario": "operador"|"frentista"|"vendedor"|"entregador","papel": "operador"|"gerente"|"dono","politica_estoque": "avisar"|"bloquear","segmento": "comercio"|"posto"|"distribuidora","status_assinatura": "teste"|"ativa"|"atrasada"|"bloqueada"|"cancelada","status_caixa": "aberto"|"fechado","status_venda": "concluida"|"cancelada","tipo_movimento": "sangria"|"suprimento","unidade": "UN"|"KG"|"L"
+            "forma_pagamento": "pix"|"dinheiro"|"debito"|"credito"|"prazo","funcao_funcionario": "operador"|"frentista"|"vendedor"|"entregador","papel": "operador"|"gerente"|"dono","politica_estoque": "avisar"|"bloquear","segmento": "comercio"|"posto"|"distribuidora","status_assinatura": "teste"|"ativa"|"atrasada"|"bloqueada"|"cancelada","status_caixa": "aberto"|"fechado","status_venda": "concluida"|"cancelada","tipo_mov_estoque": "entrada"|"contagem"|"ajuste"|"descarga"|"medicao","tipo_movimento": "sangria"|"suprimento","unidade": "UN"|"KG"|"L"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -637,7 +755,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "forma_pagamento": ["pix", "dinheiro", "debito", "credito", "prazo"],"funcao_funcionario": ["operador", "frentista", "vendedor", "entregador"],"papel": ["operador", "gerente", "dono"],"politica_estoque": ["avisar", "bloquear"],"segmento": ["comercio", "posto", "distribuidora"],"status_assinatura": ["teste", "ativa", "atrasada", "bloqueada", "cancelada"],"status_caixa": ["aberto", "fechado"],"status_venda": ["concluida", "cancelada"],"tipo_movimento": ["sangria", "suprimento"],"unidade": ["UN", "KG", "L"]
+            "forma_pagamento": ["pix", "dinheiro", "debito", "credito", "prazo"],"funcao_funcionario": ["operador", "frentista", "vendedor", "entregador"],"papel": ["operador", "gerente", "dono"],"politica_estoque": ["avisar", "bloquear"],"segmento": ["comercio", "posto", "distribuidora"],"status_assinatura": ["teste", "ativa", "atrasada", "bloqueada", "cancelada"],"status_caixa": ["aberto", "fechado"],"status_venda": ["concluida", "cancelada"],"tipo_mov_estoque": ["entrada", "contagem", "ajuste", "descarga", "medicao"],"tipo_movimento": ["sangria", "suprimento"],"unidade": ["UN", "KG", "L"]
           }
         }
 } as const

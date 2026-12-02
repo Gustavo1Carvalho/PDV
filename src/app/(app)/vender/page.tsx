@@ -54,6 +54,7 @@ async function Venda() {
         vendaSemEstoque: catalogo.vendaSemEstoque,
         descontoMaxOperador: catalogo.descontoMaxOperador,
         rotuloFuncionario: SEGMENTO_INFO[loja.segmento].operadorLabel,
+        balanca: catalogo.balanca,
       }}
       catalogo={catalogo}
     />

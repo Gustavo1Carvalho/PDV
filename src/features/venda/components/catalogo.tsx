@@ -8,6 +8,7 @@ import { Kbd } from "@/components/shared/kbd";
 import { formatBRL } from "@/lib/money";
 import { formatQuantidade } from "@/lib/quantity";
 import { cn } from "@/lib/utils";
+import { economiaCaixa } from "../carrinho";
 import type { Categoria, ProdutoVenda } from "../tipos";
 
 const normalizar = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
@@ -20,12 +21,14 @@ export const Catalogo = forwardRef<
     categorias: Categoria[];
     mostrarCaixa: boolean;
     onAdicionar: (p: ProdutoVenda) => void;
-    /** código lido/digitado que não existe na loja */
-    onCodigoNaoEncontrado: (codigo: string) => void;
+    /** distribuidora: botão "+ CX" no cartão */
+    onAdicionarCaixa?: (p: ProdutoVenda) => void;
+    /** código lido/digitado (produto, etiqueta de balança ou código novo): a tela decide */
+    onCodigoLido: (codigo: string) => void;
     /** ao lado da busca (ex.: botão da câmera) */
     acaoExtra?: React.ReactNode;
   }
->(function Catalogo({ produtos, categorias, mostrarCaixa, onAdicionar, onCodigoNaoEncontrado, acaoExtra }, ref) {
+>(function Catalogo({ produtos, categorias, mostrarCaixa, onAdicionar, onAdicionarCaixa, onCodigoLido, acaoExtra }, ref) {
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState<string | null>(null);
   // Tablet: a busca fica sempre com foco (para o leitor), mas o teclado da tela
@@ -44,16 +47,9 @@ export const Catalogo = forwardRef<
   function aoEnter() {
     const codigo = busca.trim();
     if (!codigo) return;
-    // Leitor de código de barras: correspondência exata primeiro.
-    const exato = produtos.find((x) => x.codigoBarras === codigo);
-    if (exato) {
-      onAdicionar(exato);
-      setBusca("");
-      return;
-    }
-    // Parece código de barras (só dígitos, 6 ou mais) e não existe: oferece cadastrar.
-    if (/^\d{6,}$/.test(codigo)) {
-      onCodigoNaoEncontrado(codigo);
+    // Leitor de código de barras (código exato, ou só dígitos com 6 ou mais).
+    if (produtos.some((x) => x.codigoBarras === codigo) || /^\d{6,}$/.test(codigo)) {
+      onCodigoLido(codigo);
       setBusca("");
       return;
     }
@@ -115,7 +111,13 @@ export const Catalogo = forwardRef<
       {filtrados.length ? (
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
           {filtrados.map((p) => (
-            <Tile key={p.id} p={p} mostrarCaixa={mostrarCaixa} onClick={() => onAdicionar(p)} />
+            <Tile
+              key={p.id}
+              p={p}
+              mostrarCaixa={mostrarCaixa}
+              onClick={() => onAdicionar(p)}
+              onCaixa={onAdicionarCaixa && p.unidadesCaixa && p.precoCaixa !== null ? () => onAdicionarCaixa(p) : undefined}
+            />
           ))}
         </div>
       ) : (
@@ -129,19 +131,23 @@ export const Catalogo = forwardRef<
   );
 });
 
-function Tile({ p, mostrarCaixa, onClick }: { p: ProdutoVenda; mostrarCaixa: boolean; onClick: () => void }) {
+function Tile({ p, mostrarCaixa, onClick, onCaixa }: { p: ProdutoVenda; mostrarCaixa: boolean; onClick: () => void; onCaixa?: () => void }) {
   // Estoque nunca contado: não mostra nada (vermelho só quando zerou de verdade).
   const mostraEstoque = p.controlaEstoque && p.estoqueContado;
   const semEstoque = mostraEstoque && p.estoque <= 0;
   const baixo = mostraEstoque && !semEstoque && p.estoque <= p.estoqueMinimo;
+  const temCaixa = mostrarCaixa && p.unidadesCaixa && p.precoCaixa !== null;
+  const economia = temCaixa ? economiaCaixa(p.unidadesCaixa, p.preco, p.precoCaixa) : 0;
+
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex min-h-24 flex-col justify-between gap-2 rounded-xl border bg-card p-3 text-left shadow-card transition-[border-color,transform] outline-none hover:border-foreground/20 focus-visible:ring-3 focus-visible:ring-ring/40 active:scale-[0.98]"
-    >
-      <span className="line-clamp-2 text-sm leading-snug font-medium">{p.nome}</span>
-      <span className="flex flex-col gap-1">
+    <div className="flex min-h-24 flex-col overflow-hidden rounded-xl border bg-card shadow-card transition-[border-color] hover:border-foreground/20">
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={`${p.nome}, ${formatBRL(p.preco)}${p.unidade !== "UN" ? ` por ${p.unidade === "KG" ? "quilo" : "litro"}` : ""}`}
+        className="flex flex-1 flex-col justify-between gap-2 p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:ring-inset active:scale-[0.98]"
+      >
+        <span className="line-clamp-2 text-sm leading-snug font-medium">{p.nome}</span>
         <span className="flex items-end justify-between gap-2">
           <span className="num text-base font-semibold">
             {formatBRL(p.preco)}
@@ -159,12 +165,27 @@ function Tile({ p, mostrarCaixa, onClick }: { p: ProdutoVenda; mostrarCaixa: boo
             </span>
           )}
         </span>
-        {mostrarCaixa && p.unidadesCaixa && p.precoCaixa !== null && (
-          <span className="num text-xs text-muted-foreground">
-            cx {p.unidadesCaixa} · {formatBRL(p.precoCaixa)}
+      </button>
+      {temCaixa && (
+        <div className="flex items-center justify-between gap-2 border-t bg-muted/40 py-1.5 pr-1.5 pl-3">
+          <span className="num flex min-w-0 flex-col text-xs leading-tight">
+            <span className="text-muted-foreground">
+              cx {p.unidadesCaixa} · <span className="font-medium text-foreground">{formatBRL(p.precoCaixa!)}</span>
+            </span>
+            {economia > 0 && <span className="text-positive">economia de {formatBRL(economia)}</span>}
           </span>
-        )}
-      </span>
-    </button>
+          {onCaixa && (
+            <button
+              type="button"
+              onClick={onCaixa}
+              aria-label={`Adicionar 1 caixa de ${p.nome} (${p.unidadesCaixa} unidades)`}
+              className="h-8 shrink-0 rounded-lg border bg-card px-2.5 text-xs font-semibold outline-none hover:border-foreground/30 focus-visible:ring-3 focus-visible:ring-ring/40 active:scale-[0.97] pointer-coarse:h-11 pointer-coarse:px-3.5"
+            >
+              + CX
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

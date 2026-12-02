@@ -1,3 +1,4 @@
+import type { ConfigBalanca } from "@/lib/balanca";
 import type { Enums } from "@/types/database";
 
 export type Papel = Enums<"papel">;
@@ -8,6 +9,8 @@ export type ProdutoVenda = {
   id: string;
   nome: string;
   codigoBarras: string | null;
+  /** produto de quilo com etiqueta da balança */
+  codigoBalanca: string | null;
   unidade: "UN" | "KG" | "L";
   preco: number;
   estoque: number;
@@ -42,6 +45,7 @@ export type ConfigVenda = {
   vendaSemEstoque: "avisar" | "bloquear";
   descontoMaxOperador: number; // fração (0.05 = 5%)
   rotuloFuncionario: string;
+  balanca: ConfigBalanca;
 };
 
 export type ClienteResumo = { id: string; nome: string; telefone: string | null; endereco: string | null };

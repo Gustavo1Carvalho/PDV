@@ -16,9 +16,9 @@ import type { Categoria, ProdutoVenda } from "../tipos";
 const normalizar = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 /**
- * O leitor leu um código que não está cadastrado. Gerente/dono pode vincular
- * a um produto existente ou cadastrar um produto rápido; o produto entra direto
- * no carrinho. Operador vê o aviso e segue vendendo.
+ * O leitor leu um código que não está cadastrado. Qualquer papel pode vincular
+ * a um produto existente (o operador, só em produto ainda sem código); cadastrar
+ * produto rápido é de gerente/dono. O produto entra direto no carrinho.
  */
 export function CodigoNovoDialog({
   codigo,
@@ -55,8 +55,11 @@ function Conteudo({ codigo, podeCadastrar, produtos, categorias, onPronto, onClo
   const [busca, setBusca] = useState("");
   const candidatos = useMemo(() => {
     const q = normalizar(busca.trim());
-    return produtos.filter((p) => !p.combustivel && (!q || normalizar(p.nome).includes(q))).slice(0, 30);
-  }, [busca, produtos]);
+    // Operador não troca código existente: só lista produtos sem código.
+    return produtos
+      .filter((p) => !p.combustivel && (podeCadastrar || !p.codigoBarras) && (!q || normalizar(p.nome).includes(q)))
+      .slice(0, 30);
+  }, [busca, produtos, podeCadastrar]);
 
   // Cadastrar
   const [nome, setNome] = useState("");
@@ -94,21 +97,17 @@ function Conteudo({ codigo, podeCadastrar, produtos, categorias, onPronto, onClo
       </DialogHeader>
       <FormAlert>{erro}</FormAlert>
 
-      {!podeCadastrar ? (
+      {modo === "escolher" ? (
         <>
-          <p className="rounded-lg bg-muted px-3 py-2.5 text-sm text-muted-foreground">
-            Peça a um gerente ou ao dono para cadastrar este código. Você pode continuar a venda buscando o produto pelo nome.
-          </p>
-          <DialogFooter>
-            <Button onClick={onClose} autoFocus>Continuar vendendo</Button>
-          </DialogFooter>
-        </>
-      ) : modo === "escolher" ? (
-        <>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className={cn("grid gap-3", podeCadastrar && "sm:grid-cols-2")}>
             <Opcao icone={LinkIcon} titulo="Vincular a um produto existente" texto="O produto já está no sistema, só falta o código." onClick={() => setModo("vincular")} />
-            <Opcao icone={PackagePlusIcon} titulo="Cadastrar produto rápido" texto="Nome, preço e categoria. O resto você completa depois." onClick={() => setModo("cadastrar")} />
+            {podeCadastrar && (
+              <Opcao icone={PackagePlusIcon} titulo="Cadastrar produto rápido" texto="Nome, preço e categoria. O resto você completa depois." onClick={() => setModo("cadastrar")} />
+            )}
           </div>
+          {!podeCadastrar && (
+            <p className="text-xs text-muted-foreground">Produto novo, que ainda não existe no sistema, é cadastrado pelo gerente ou pelo dono.</p>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={onClose}>Agora não</Button>
           </DialogFooter>

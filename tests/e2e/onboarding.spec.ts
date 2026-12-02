@@ -53,7 +53,7 @@ test("dono entra, cria um posto e vê o catálogo com custo", async ({ page }, i
     await expect(page.getByText(/12 produtos de exemplo em 3 categorias/)).toBeVisible();
 
     await page.goto("/produtos");
-    await expect(page.getByRole("cell", { name: /Gasolina comum/ })).toBeVisible();
+    await expect(page.getByRole("cell", { name: /^Gasolina comum/ })).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "Custo" })).toBeVisible();
   } finally {
     const { data: membros } = await admin.from("membros").select("loja_id").eq("user_id", userId);

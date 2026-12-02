@@ -15,13 +15,17 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Kbd } from "@/components/shared/kbd";
 import { Money } from "@/components/shared/money";
 import { useHotkey } from "@/hooks/use-hotkey";
+import { itemDaEtiqueta, lerEtiqueta } from "@/lib/balanca";
 import { formatBRL } from "@/lib/money";
 import { formatQuantidade, isFracionavel, MIL } from "@/lib/quantity";
 import { cn } from "@/lib/utils";
 import { finalizarVenda } from "../actions";
 import {
   adicionarAbastecimento,
+  adicionarCaixa,
+  adicionarEtiqueta,
   adicionarProduto,
+  economiaCaixa,
   alterarQuantidade,
   limiteDesconto,
   montarPedido,
@@ -122,6 +126,39 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
     });
   }
 
+  function adicionarCx(p: ProdutoVenda) {
+    if (estoqueOk(p, MIL * (p.unidadesCaixa ?? 1))) atualizar((v) => adicionarCaixa(v, p));
+  }
+
+  /** Código lido (busca, leitor USB fora da busca ou câmera): produto, etiqueta de balança ou código novo. */
+  function lerCodigo(codigo: string) {
+    const p = catalogo.produtos.find((x) => x.codigoBarras === codigo);
+    if (p) {
+      bipe("ok");
+      adicionar(p);
+      return;
+    }
+    const etiqueta = lerEtiqueta(codigo, config.balanca);
+    if (etiqueta) {
+      const pesado = catalogo.produtos.find((x) => x.codigoBalanca === etiqueta.codigoProduto);
+      if (!pesado) {
+        bipe("erro");
+        toast.error("Etiqueta de balança sem produto", {
+          description: `Nenhum produto com o código de balança ${etiqueta.codigoProduto}. Cadastre o código no produto, em Produtos.`,
+        });
+        return;
+      }
+      const item = itemDaEtiqueta(etiqueta.valor, config.balanca.tipo, pesado.preco);
+      if (estoqueOk(pesado, item.quantidade)) {
+        bipe("ok");
+        atualizar((v) => adicionarEtiqueta(v, pesado, codigo, item));
+      }
+      return;
+    }
+    bipe("erro");
+    setCodigoNovo(codigo);
+  }
+
   /** Código vindo do leitor USB (fora da busca) ou da câmera. */
   function processarCodigo(codigo: string) {
     if (algumDialogo && !camera) {
@@ -129,14 +166,7 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
       return;
     }
     setCamera(false);
-    const p = catalogo.produtos.find((x) => x.codigoBarras === codigo);
-    if (p) {
-      bipe("ok");
-      adicionar(p);
-    } else {
-      bipe("erro");
-      setCodigoNovo(codigo);
-    }
+    lerCodigo(codigo);
   }
   useLeitorCodigoBarras(busca, processarCodigo);
 
@@ -265,10 +295,8 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
           categorias={catalogo.categorias}
           mostrarCaixa={ehDistribuidora}
           onAdicionar={adicionar}
-          onCodigoNaoEncontrado={(c) => {
-            bipe("erro");
-            setCodigoNovo(c);
-          }}
+          onAdicionarCaixa={ehDistribuidora ? adicionarCx : undefined}
+          onCodigoLido={lerCodigo}
           acaoExtra={<BotaoCamera onClick={() => setCamera(true)} />}
         />
       </div>
@@ -431,7 +459,8 @@ function LinhaCarrinho({
   onRemover: () => void;
 }) {
   const unidade = l.modo === "CX" ? "CX" : l.unidade;
-  const fracionado = !l.combustivel && isFracionavel(l.unidade) && l.modo === "UN";
+  const fracionado = !l.combustivel && !l.etiqueta && isFracionavel(l.unidade) && l.modo === "UN";
+  const economia = l.modo === "CX" ? economiaCaixa(l.unidadesCaixa, l.preco, l.precoCaixa) * (l.quantidade / MIL) : 0;
   return (
     <li className="flex animate-item-in items-center gap-2 rounded-lg px-2 py-2.5">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -457,11 +486,14 @@ function LinhaCarrinho({
             {formatQuantidade(quantidadeExibida(l), unidade)} × {formatBRL(precoLinha(l))}
             {l.modo === "CX" && l.unidadesCaixa && ` (${l.unidadesCaixa} un)`}
             {l.combustivel && ` · bico ${l.combustivel.bicoNumero}`}
+            {l.etiqueta && " · etiqueta da balança"}
           </span>
+          {economia > 0 && <span className="num w-full text-xs text-positive">economia de {formatBRL(economia)}</span>}
         </span>
       </div>
 
       {!l.combustivel &&
+        !l.etiqueta &&
         (fracionado ? (
           <Button variant="outline" size="icon-sm" aria-label="Corrigir peso" onClick={onPeso}>
             <ScaleIcon />

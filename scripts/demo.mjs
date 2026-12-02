@@ -239,6 +239,7 @@ async function prepararLoja(dono, segmento, ids) {
 
   // Códigos de barras, estoque contado e tanques medidos.
   const contadoEm = iso(AGORA - (DIAS - 5) * 864e5);
+  let balanca = 0; // produtos de quilo ganham código de balança: 0001, 0002…
   for (const p of produtos) {
     if (p.combustivel) continue;
     const min = Number(p.estoque_minimo);
@@ -246,7 +247,12 @@ async function prepararLoja(dono, segmento, ids) {
     const estoque = especial ?? (p.unidade === "KG" ? Number(entre(min * 1.5, min * 6).toFixed(3)) : inteiro(Math.ceil(min * 1.3), Math.max(2, min * 5)));
     const { error: e } = await admin
       .from("produtos")
-      .update({ codigo_barras: p.unidade === "KG" ? null : ean(p.nome), estoque, estoque_contado_em: contadoEm })
+      .update({
+        codigo_barras: p.unidade === "KG" ? null : ean(p.nome),
+        codigo_balanca: p.unidade === "KG" ? String(++balanca).padStart(4, "0") : null,
+        estoque,
+        estoque_contado_em: contadoEm,
+      })
       .eq("id", p.id);
     if (e) throw e;
   }

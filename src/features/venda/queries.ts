@@ -12,7 +12,7 @@ export async function getCatalogoVenda(lojaId: string) {
   const [produtos, categorias, bicos, funcionarios, loja] = await Promise.all([
     supabase
       .from("produtos")
-      .select("id, nome, codigo_barras, unidade, preco_centavos, estoque, estoque_minimo, estoque_contado_em, controla_estoque, combustivel, unidades_caixa, preco_caixa_centavos, categoria_id")
+      .select("id, nome, codigo_barras, codigo_balanca, unidade, preco_centavos, estoque, estoque_minimo, estoque_contado_em, controla_estoque, combustivel, unidades_caixa, preco_caixa_centavos, categoria_id")
       .eq("loja_id", lojaId)
       .eq("ativo", true)
       .order("nome"),
@@ -24,7 +24,11 @@ export async function getCatalogoVenda(lojaId: string) {
       .eq("ativo", true)
       .order("numero"),
     supabase.from("funcionarios").select("id, nome, funcao").eq("loja_id", lojaId).eq("ativo", true).order("nome"),
-    supabase.from("lojas").select("venda_sem_estoque, desconto_max_operador").eq("id", lojaId).single(),
+    supabase
+      .from("lojas")
+      .select("venda_sem_estoque, desconto_max_operador, balanca_prefixo, balanca_digitos_codigo, balanca_tipo, balanca_digitos_valor")
+      .eq("id", lojaId)
+      .single(),
   ]);
   const erro = produtos.error ?? categorias.error ?? bicos.error ?? funcionarios.error ?? loja.error;
   if (erro) throw new Error(`Não foi possível carregar a tela de venda: ${erro.message}`);
@@ -35,6 +39,7 @@ export async function getCatalogoVenda(lojaId: string) {
         id: p.id,
         nome: p.nome,
         codigoBarras: p.codigo_barras,
+        codigoBalanca: p.codigo_balanca,
         unidade: p.unidade,
         preco: p.preco_centavos,
         estoque: mil(p.estoque),
@@ -56,6 +61,12 @@ export async function getCatalogoVenda(lojaId: string) {
     funcionarios: (funcionarios.data ?? []) as Funcionario[],
     vendaSemEstoque: loja.data!.venda_sem_estoque,
     descontoMaxOperador: Number(loja.data!.desconto_max_operador),
+    balanca: {
+      prefixo: loja.data!.balanca_prefixo,
+      digitosCodigo: loja.data!.balanca_digitos_codigo,
+      tipo: loja.data!.balanca_tipo as "preco" | "peso",
+      digitosValor: loja.data!.balanca_digitos_valor,
+    },
   };
 }
 

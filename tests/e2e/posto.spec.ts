@@ -29,7 +29,7 @@ test("posto: abastecimentos, tanques e fechamento conferindo", async ({ page }, 
   await dono.auth.signInWithPassword({ email, password: senha });
   const { data: lojaId } = await dono.rpc("criar_loja", { p_nome: "Posto E2E", p_segmento: "posto" });
   // Tanques medidos com 5.000 L cada.
-  await dono.from("tanques").update({ estoque_litros: 5000, estoque_contado_em: new Date().toISOString() }).eq("loja_id", lojaId!);
+  await admin.from("tanques").update({ estoque_litros: 5000, estoque_contado_em: new Date().toISOString() }).eq("loja_id", lojaId!);
 
   const tanque = async (nome: string) =>
     Number((await admin.from("tanques").select("estoque_litros").eq("loja_id", lojaId!).eq("nome", `Tanque ${nome}`).single()).data!.estoque_litros);

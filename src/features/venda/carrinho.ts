@@ -20,6 +20,8 @@ export type Linha = {
   quantidade: number;
   /** posto: abastecimento */
   combustivel?: { bicoId: string; bicoNumero: number; valorCentavos?: Centavos };
+  /** etiqueta de balança: o banco lê o código de novo; com preço, vale o total impresso */
+  etiqueta?: { codigo: string; totalFixo?: Centavos };
 };
 
 export type Pagamento = { forma: FormaPagamento; valor: Centavos; recebido?: Centavos };
@@ -51,6 +53,7 @@ export function precoLinha(l: Linha): Centavos {
 
 export function totalLinha(l: Linha): Centavos {
   if (l.combustivel?.valorCentavos !== undefined) return l.combustivel.valorCentavos;
+  if (l.etiqueta?.totalFixo !== undefined) return l.etiqueta.totalFixo;
   return totalItem(precoLinha(l), l.quantidade);
 }
 
@@ -103,6 +106,50 @@ export function adicionarProduto(v: EstadoVenda, p: ProdutoVenda, quantidade = M
     precoCaixa: p.precoCaixa,
     modo: "UN",
     quantidade,
+  };
+  return comChave({ ...v, linhas: [linha, ...v.linhas] });
+}
+
+/** Distribuidora: soma 1 caixa (junta com a linha de caixa do mesmo produto). */
+export function adicionarCaixa(v: EstadoVenda, p: ProdutoVenda): EstadoVenda {
+  if (!p.unidadesCaixa || p.precoCaixa === null) return adicionarProduto(v, p);
+  const existente = v.linhas.find((l) => l.produtoId === p.id && l.modo === "CX");
+  if (existente) {
+    return comChave({ ...v, linhas: v.linhas.map((l) => (l === existente ? { ...l, quantidade: l.quantidade + MIL } : l)) });
+  }
+  const linha: Linha = {
+    uid: novaChave(),
+    produtoId: p.id,
+    nome: p.nome,
+    unidade: p.unidade,
+    preco: p.preco,
+    unidadesCaixa: p.unidadesCaixa,
+    precoCaixa: p.precoCaixa,
+    modo: "CX",
+    quantidade: MIL,
+  };
+  return comChave({ ...v, linhas: [linha, ...v.linhas] });
+}
+
+/** Quanto a caixa sai mais barata que as unidades avulsas (0 se não sai). */
+export function economiaCaixa(unidadesCaixa: number | null, preco: Centavos, precoCaixa: Centavos | null): Centavos {
+  if (!unidadesCaixa || precoCaixa === null) return 0;
+  return Math.max(0, unidadesCaixa * preco - precoCaixa);
+}
+
+/** Produto pesado com etiqueta da balança: uma linha por etiqueta, sem juntar. */
+export function adicionarEtiqueta(v: EstadoVenda, p: ProdutoVenda, codigo: string, item: { quantidade: number; totalFixo?: Centavos }): EstadoVenda {
+  const linha: Linha = {
+    uid: novaChave(),
+    produtoId: p.id,
+    nome: p.nome,
+    unidade: p.unidade,
+    preco: p.preco,
+    unidadesCaixa: null,
+    precoCaixa: null,
+    modo: "UN",
+    quantidade: item.quantidade,
+    etiqueta: { codigo, totalFixo: item.totalFixo },
   };
   return comChave({ ...v, linhas: [linha, ...v.linhas] });
 }
@@ -160,7 +207,9 @@ export function montarPedido(lojaId: string, v: EstadoVenda, pagamentos: Pagamen
     loja_id: lojaId,
     chave: v.chave,
     itens: v.linhas.map((l) =>
-      l.combustivel
+      l.etiqueta
+        ? { etiqueta: l.etiqueta.codigo }
+        : l.combustivel
         ? l.combustivel.valorCentavos !== undefined
           ? { produto_id: l.produtoId, bico_id: l.combustivel.bicoId, valor_centavos: l.combustivel.valorCentavos }
           : { produto_id: l.produtoId, bico_id: l.combustivel.bicoId, quantidade: qtdTexto(l.quantidade) }

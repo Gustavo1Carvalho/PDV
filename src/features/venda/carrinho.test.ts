@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   adicionarAbastecimento,
+  adicionarCaixa,
+  adicionarEtiqueta,
   adicionarProduto,
+  economiaCaixa,
   alterarQuantidade,
   limiteDesconto,
   montarPedido,
@@ -18,6 +21,7 @@ const prod = (p: Partial<ProdutoVenda>): ProdutoVenda => ({
   id: "p",
   nome: "Produto",
   codigoBarras: null,
+  codigoBalanca: null,
   unidade: "UN",
   preco: 1000,
   estoque: 10_000,
@@ -113,5 +117,28 @@ describe("montarPedido", () => {
     expect(JSON.stringify(pedido)).not.toMatch(/preco/);
     expect(pedido.pagamentos).toEqual([{ forma: "dinheiro", valor_centavos: 11238, recebido_centavos: 12000 }]);
     expect(pedido.chave).toBe(v.chave);
+  });
+});
+
+describe("distribuidora e balança (3A)", () => {
+  it("+ CX soma caixas na mesma linha; economia da caixa", () => {
+    let v = adicionarCaixa(VENDA_VAZIA, lata);
+    v = adicionarCaixa(v, lata);
+    expect(v.linhas).toHaveLength(1);
+    expect(v.linhas[0]).toMatchObject({ modo: "CX", quantidade: 2000 });
+    expect(totais(v).total).toBe(8980);
+    // 12 × 3,99 = 47,88; caixa 44,90 → economia 2,98
+    expect(economiaCaixa(12, 399, 4490)).toBe(298);
+    expect(economiaCaixa(12, 399, 5000)).toBe(0);
+    expect(economiaCaixa(null, 399, null)).toBe(0);
+  });
+
+  it("etiqueta: uma linha por etiqueta, total impresso e pedido só com o código", () => {
+    let v = adicionarEtiqueta(VENDA_VAZIA, queijo, "2000200012478", { quantidade: 250, totalFixo: 1247 });
+    v = adicionarEtiqueta(v, queijo, "2000200012478", { quantidade: 250, totalFixo: 1247 });
+    expect(v.linhas).toHaveLength(2);
+    expect(totalLinha(v.linhas[0])).toBe(1247);
+    const pedido = montarPedido("loja", v, [{ forma: "pix", valor: 2494 }]);
+    expect(pedido.itens).toEqual([{ etiqueta: "2000200012478" }, { etiqueta: "2000200012478" }]);
   });
 });

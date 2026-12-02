@@ -50,8 +50,9 @@ test("venda completa no comércio, do caixa ao fechamento", async ({ page }, inf
   const dona = createClient(url!, publica!, { auth: { persistSession: false } });
   await dona.auth.signInWithPassword({ email, password: senha });
   const { data: lojaId } = await dona.rpc("criar_loja", { p_nome: "Mercadinho E2E", p_segmento: "comercio" });
-  await dona.from("produtos").update({ estoque: 50 }).eq("loja_id", lojaId!);
-  await dona.from("produtos").update({ codigo_barras: CODIGO_FEIJAO }).eq("loja_id", lojaId!).eq("nome", "Feijão carioca 1 kg");
+  // Preparação direta (administrador): pelo app, estoque e código só mudam pelas funções.
+  await admin.from("produtos").update({ estoque: 50 }).eq("loja_id", lojaId!);
+  await admin.from("produtos").update({ codigo_barras: CODIGO_FEIJAO }).eq("loja_id", lojaId!).eq("nome", "Feijão carioca 1 kg");
 
   try {
     await page.goto("/entrar");

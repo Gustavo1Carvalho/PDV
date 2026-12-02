@@ -50,10 +50,10 @@ beforeAll(async () => {
   await como(db, ana, (tx) =>
     tx.query("insert into public.membros (loja_id, user_id, papel) values ($1, $2, 'operador'), ($1, $3, 'gerente')", [mercado, olivia, gil]),
   );
-  // Estoque inicial (gerente pode ajustar)
-  await como(db, gil, (tx) => tx.query("update public.produtos set estoque = 50, estoque_contado_em = now() where loja_id = $1", [mercado]));
-  await como(db, dora, (tx) => tx.query("update public.produtos set estoque = 240, estoque_contado_em = now() where loja_id = $1", [distrib]));
-  await como(db, pedro, (tx) => tx.query("update public.tanques set estoque_litros = 5000, estoque_contado_em = now() where loja_id = $1", [posto]));
+  // Estoque inicial (direto no banco: pelo app, só pelas funções de estoque)
+  await db.query("update public.produtos set estoque = 50, estoque_contado_em = now() where loja_id = $1", [mercado]); // preparação (direto, como administrador)
+  await db.query("update public.produtos set estoque = 240, estoque_contado_em = now() where loja_id = $1", [distrib]); // preparação (direto, como administrador)
+  await db.query("update public.tanques set estoque_litros = 5000, estoque_contado_em = now() where loja_id = $1", [posto]); // preparação (direto, como administrador)
   frentista = await valor<string>(pedro, "insert into public.funcionarios (loja_id, nome, funcao) values ($1, 'Zé Frentista', 'frentista') returning id", [posto]);
 }, 60_000);
 
@@ -131,7 +131,7 @@ describe("finalizar_venda", () => {
 
   it("política 'avisar' (padrão): vende e avisa estoque negativo", async () => {
     const leite = await produto(olivia, mercado, "Leite integral 1 L");
-    await como(db, gil, (tx) => tx.query("update public.produtos set estoque = 1 where id = $1", [leite]));
+    await db.query("update public.produtos set estoque = 1 where id = $1", [leite]); // preparação (direto, como administrador)
     const r = await vender(olivia, { loja_id: mercado, itens: [{ produto_id: leite, quantidade: "3" }], pagamentos: [{ forma: "pix", valor_centavos: 1647 }] });
     expect(r.avisos).toEqual([{ produto: "Leite integral 1 L", estoque: -2 }]);
   });
@@ -152,7 +152,7 @@ describe("finalizar_venda", () => {
   it("produto nunca contado: vende sem avisar nem bloquear, mesmo com 'bloquear'", async () => {
     const acucar = await produto(olivia, mercado, "Açúcar refinado 1 kg");
     const preco = await valor<number>(olivia, "select preco_centavos from public.produtos where id = $1", [acucar]);
-    await como(db, gil, (tx) => tx.query("update public.produtos set estoque = 0, estoque_contado_em = null where id = $1", [acucar]));
+    await db.query("update public.produtos set estoque = 0, estoque_contado_em = null where id = $1", [acucar]); // preparação (direto, como administrador)
     await como(db, ana, (tx) => tx.query("update public.lojas set venda_sem_estoque = 'bloquear' where id = $1", [mercado]));
     const r = await vender(olivia, { loja_id: mercado, itens: [{ produto_id: acucar, quantidade: "2" }], pagamentos: [{ forma: "pix", valor_centavos: preco * 2 }] });
     expect(r.avisos).toEqual([]);
