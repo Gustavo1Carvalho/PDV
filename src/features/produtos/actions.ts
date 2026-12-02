@@ -154,7 +154,7 @@ export async function movimentarEstoque(dados: MovimentoInput): Promise<Resultad
 
 export type ItemHistorico = {
   em: string;
-  tipo: "entrada" | "contagem" | "ajuste" | "descarga" | "medicao" | "venda" | "codigo_acrescentado" | "codigo_removido";
+  tipo: "entrada" | "contagem" | "ajuste" | "descarga" | "medicao" | "venda" | "cancelamento" | "codigo_acrescentado" | "codigo_removido";
   /** null nos eventos de código de barras */
   quantidade: number | null;
   saldo: number | null;

@@ -65,3 +65,13 @@ describe("caixa de dia anterior", () => {
     expect(formatDiaHora("2026-11-30T17:51:00Z")).toBe("30/11 às 14:51");
   });
 });
+
+describe("dias", () => {
+  it("diaSP usa o fuso de São Paulo; somarDias atravessa mês e ano", async () => {
+    const { diaSP, somarDias, formatDia } = await import("./format");
+    expect(diaSP("2026-12-03T02:30:00Z")).toBe("2026-12-02"); // 23:30 em Brasília
+    expect(somarDias("2026-12-31", 1)).toBe("2027-01-01");
+    expect(somarDias("2026-03-01", -1)).toBe("2026-02-28");
+    expect(formatDia("2026-12-02")).toBe("02/12/2026");
+  });
+});

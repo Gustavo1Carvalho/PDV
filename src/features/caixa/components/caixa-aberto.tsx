@@ -12,12 +12,12 @@ import { Money } from "@/components/shared/money";
 import { formatDiaHora, formatHora } from "@/lib/format";
 import { ESTADO_INICIAL } from "@/lib/forms";
 import { formatBRL } from "@/lib/money";
-import { FORMA_NOME, FORMAS, type ResumoCaixa } from "@/lib/pagamentos";
+import { FORMA_NOME, FORMAS, MOVIMENTO_NOME, valorMovimento, type ResumoCaixa, type TipoMovimento } from "@/lib/pagamentos";
 import { formatQuantidade } from "@/lib/quantity";
 import { concluirFechamento, fecharCaixa, movimentarCaixa, type EstadoFechamento } from "../actions";
 import { Diferenca } from "./diferenca";
 
-type Movimento = { id: string; tipo: "sangria" | "suprimento"; valor_centavos: number; motivo: string | null; created_at: string };
+type Movimento = { id: string; tipo: TipoMovimento; valor_centavos: number; motivo: string | null; created_at: string };
 
 export function CaixaAberto({
   caixa,
@@ -63,7 +63,7 @@ export function CaixaAberto({
         <Cartao rotulo="Dinheiro na gaveta (esperado)" destaque>
           {formatBRL(resumo.dinheiro_esperado)}
         </Cartao>
-        <Cartao rotulo="Vendas" nota={`${resumo.vendas} ${resumo.vendas === 1 ? "venda" : "vendas"}`}>
+        <Cartao rotulo="Vendas" nota={`${resumo.vendas} ${resumo.vendas === 1 ? "venda" : "vendas"}${resumo.canceladas?.vendas ? ` · ${resumo.canceladas.vendas} ${resumo.canceladas.vendas === 1 ? "cancelada" : "canceladas"}` : ""}`}>
           {formatBRL(resumo.total_vendido)}
         </Cartao>
         <Cartao rotulo="Fundo de troco">{formatBRL(resumo.fundo)}</Cartao>
@@ -90,13 +90,13 @@ export function CaixaAberto({
             {movimentos.map((m) => (
               <li key={m.id} className="flex justify-between gap-3 py-2.5">
                 <span className="min-w-0 truncate">
-                  {m.tipo === "sangria" ? "Sangria" : "Suprimento"} · <span className="num">{formatHora(m.created_at)}</span>
+                  {MOVIMENTO_NOME[m.tipo]} · <span className="num">{formatHora(m.created_at)}</span>
                   {m.motivo && <span className="text-muted-foreground"> · {m.motivo}</span>}
                 </span>
-                <Money value={m.tipo === "sangria" ? -m.valor_centavos : m.valor_centavos} flow className="font-medium" />
+                <Money value={valorMovimento(m.tipo, m.valor_centavos)} flow className="font-medium" />
               </li>
             ))}
-            {!movimentos.length && <li className="py-2.5 text-muted-foreground">Nenhuma sangria ou suprimento ainda.</li>}
+            {!movimentos.length && <li className="py-2.5 text-muted-foreground">Nenhum movimento ainda.</li>}
           </ul>
         </Bloco>
       </div>
@@ -325,9 +325,18 @@ export function ResultadoFechamento({ resumo, rotuloFuncionario }: { resumo: Res
         <li className="flex justify-between py-2"><span>Vendas em dinheiro</span><Money value={resumo.por_forma.dinheiro ?? 0} flow /></li>
         <li className="flex justify-between py-2"><span>Suprimentos</span><Money value={resumo.suprimentos} flow /></li>
         <li className="flex justify-between py-2"><span>Sangrias</span><Money value={-resumo.sangrias} flow /></li>
+        {!!resumo.devolucoes && (
+          <li className="flex justify-between py-2"><span>Devoluções de vendas canceladas</span><Money value={-resumo.devolucoes} flow /></li>
+        )}
         <li className="flex justify-between py-2 font-medium"><span>Esperado</span><Money value={resumo.dinheiro_esperado} /></li>
         <li className="flex justify-between py-2 font-medium"><span>Contado</span><Money value={resumo.contado ?? 0} /></li>
         <li className="flex justify-between py-2"><span>Diferença</span><Diferenca valor={resumo.diferenca ?? 0} /></li>
+        {!!resumo.canceladas?.vendas && (
+          <li className="flex justify-between py-2 text-muted-foreground">
+            <span>{resumo.canceladas.vendas} {resumo.canceladas.vendas === 1 ? "venda cancelada" : "vendas canceladas"} (não contam)</span>
+            <span className="num">{formatBRL(resumo.canceladas.total)}</span>
+          </li>
+        )}
         {resumo.deixado !== undefined && (
           <>
             <li className="flex justify-between py-2"><span>Ficou na gaveta (próximo fundo)</span><Money value={resumo.deixado} /></li>

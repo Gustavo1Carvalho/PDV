@@ -12,6 +12,17 @@ export const FORMA_NOME: Record<FormaPagamento, string> = {
   prazo: "A prazo",
 };
 
+export type TipoMovimento = Enums<"tipo_movimento">;
+
+export const MOVIMENTO_NOME: Record<TipoMovimento, string> = {
+  sangria: "Sangria",
+  suprimento: "Suprimento",
+  devolucao: "Devolução",
+};
+
+/** Valor com sinal: sangria e devolução saem da gaveta. */
+export const valorMovimento = (tipo: TipoMovimento, valor: number) => (tipo === "suprimento" ? valor : -valor);
+
 /** Resumo devolvido por resumo_caixa() / fechar_caixa() (valores em centavos). */
 export type ResumoCaixa = {
   caixa_id: string;
@@ -23,6 +34,10 @@ export type ResumoCaixa = {
   por_forma: Record<FormaPagamento, number>;
   suprimentos: number;
   sangrias: number;
+  /** dinheiro devolvido por vendas canceladas de caixas já fechados (fechamentos antigos não têm) */
+  devolucoes?: number;
+  /** vendas deste caixa que foram canceladas (não contam nos totais) */
+  canceladas?: { vendas: number; total: number };
   dinheiro_esperado: number;
   por_funcionario: {
     funcionario_id: string;

@@ -118,7 +118,7 @@ test("posto: abastecimentos, tanques e fechamento conferindo", async ({ page }, 
     await expect(detalhe.getByRole("heading", { name: "Caixa nº 1" })).toBeVisible();
     await expect(detalhe.getByText(brl("R$ 43,90")).first()).toBeVisible(); // Pix
     await expect(detalhe.getByText("Ficou na gaveta (próximo fundo)")).toBeVisible();
-    await expect(detalhe.getByText("Nenhuma sangria ou suprimento neste caixa.")).toBeVisible();
+    await expect(detalhe.getByText("Nenhum movimento neste caixa.")).toBeVisible();
     await page.keyboard.press("Escape");
 
     // ── Próxima abertura sugere o que ficou na gaveta ────────────────────

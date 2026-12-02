@@ -29,6 +29,18 @@ export function deDiaAnterior(d: DateInput, agora: DateInput = Date.now()): bool
   return iso(d) < iso(agora);
 }
 
+/** Dia (AAAA-MM-DD) no fuso de São Paulo. */
+export const diaSP = (d: DateInput = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE }).format(toDate(d));
+
+/** "2026-12-02" + n dias (conta no calendário, sem fuso). */
+export function somarDias(dia: string, n: number): string {
+  const [a, m, d] = dia.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** "2026-12-02" → "02/12/2026" */
+export const formatDia = (dia: string) => dia.split("-").reverse().join("/");
+
 /** "2026-11" → "novembro de 2026" */
 export function formatMes(anoMes: string, { comAno = true } = {}): string {
   const [ano, mes] = anoMes.split("-").map(Number);

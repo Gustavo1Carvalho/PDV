@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Money } from "@/components/shared/money";
 import { formatData, formatDataHora, formatHora } from "@/lib/format";
 import { formatBRL } from "@/lib/money";
+import { MOVIMENTO_NOME, valorMovimento } from "@/lib/pagamentos";
 import type { Fechamento } from "../queries";
 import { ResultadoFechamento } from "./caixa-aberto";
 import { Diferenca } from "./diferenca";
@@ -93,21 +94,21 @@ function DetalheFechamento({ c, rotuloFuncionario }: { c: Fechamento; rotuloFunc
       {c.resumo && <ResultadoFechamento resumo={c.resumo} rotuloFuncionario={rotuloFuncionario} />}
 
       <section className="flex flex-col gap-2 text-sm">
-        <h3 className="font-medium">Sangrias e suprimentos</h3>
+        <h3 className="font-medium">Movimentos do caixa</h3>
         {c.movimentos.length ? (
           <ul className="flex flex-col divide-y rounded-lg border px-3">
             {c.movimentos.map((m) => (
               <li key={m.id} className="flex justify-between gap-3 py-2">
                 <span className="min-w-0 truncate">
-                  {m.tipo === "sangria" ? "Sangria" : "Suprimento"} · <span className="num">{formatHora(m.created_at)}</span>
+                  {MOVIMENTO_NOME[m.tipo]} · <span className="num">{formatHora(m.created_at)}</span>
                   {m.motivo && <span className="text-muted-foreground"> · {m.motivo}</span>}
                 </span>
-                <Money value={m.tipo === "sangria" ? -m.valor_centavos : m.valor_centavos} flow className="font-medium" />
+                <Money value={valorMovimento(m.tipo, m.valor_centavos)} flow className="font-medium" />
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-muted-foreground">Nenhuma sangria ou suprimento neste caixa.</p>
+          <p className="text-muted-foreground">Nenhum movimento neste caixa.</p>
         )}
       </section>
 

@@ -226,14 +226,23 @@ function Combustiveis({ hoje }: { hoje: PainelHoje }) {
 
 function Ultimas({ hoje }: { hoje: PainelHoje }) {
   return (
-    <Cartao titulo="Últimas vendas">
+    <Cartao
+      titulo="Últimas vendas"
+      acao={
+        <Link href="/vendas" className="text-xs text-muted-foreground underline-offset-4 hover:underline">
+          Ver todas
+        </Link>
+      }
+    >
       {hoje.ultimas.length ? (
         <ul className="flex flex-col divide-y text-sm">
           {hoje.ultimas.map((v) => (
-            <li key={v.venda_id} className="flex items-center justify-between gap-3 py-2.5">
+            <li key={v.venda_id} className="relative flex items-center justify-between gap-3 py-2.5">
               <span className="flex min-w-0 flex-col">
                 <span className="num font-medium">
-                  Nº {v.numero} <span className="font-normal text-muted-foreground">· {formatHora(v.criada_em)}</span>
+                  <Link href={`/vendas/${v.venda_id}`} className="outline-none after:absolute after:inset-0 hover:underline focus-visible:underline">
+                    Nº {v.numero}
+                  </Link> <span className="font-normal text-muted-foreground">· {formatHora(v.criada_em)}</span>
                 </span>
                 <span className="truncate text-xs text-muted-foreground">
                   {v.itens} {v.itens === 1 ? "item" : "itens"} · {(v.formas ?? []).map((f) => FORMA_NOME[f]).join(" + ")}

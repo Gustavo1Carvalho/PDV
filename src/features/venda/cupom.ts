@@ -19,6 +19,10 @@ export type CupomDados = {
   taxaEntrega: number;
   total: number;
   pagamentos: { forma: FormaPagamento; valor: number; recebido: number; troco: number }[];
+  /** reimpressão (2ª via) */
+  segundaVia?: boolean;
+  /** venda cancelada: aparece no topo e no fim do cupom */
+  cancelamento?: { em: string; por: string; motivo: string } | null;
 };
 
 const centro = (s: string, l: number) => {
@@ -39,7 +43,10 @@ export function cupomTexto(c: CupomDados, largura = 40): string {
   out.push(centro(c.loja.nome.toUpperCase(), largura));
   if (c.loja.cnpj) out.push(centro(`CNPJ ${formatarCNPJ(c.loja.cnpj)}`, largura));
   if (c.loja.telefone) out.push(centro(formatarTelefone(c.loja.telefone), largura));
-  out.push(linha, centro("CUPOM NÃO FISCAL", largura), linha);
+  out.push(linha, centro("CUPOM NÃO FISCAL", largura));
+  if (c.segundaVia) out.push(centro("2ª VIA", largura));
+  if (c.cancelamento) out.push(centro("*** VENDA CANCELADA ***", largura));
+  out.push(linha);
   out.push(lado(`Venda nº ${c.numero}`, formatDataHora(c.emitidoEm), largura), linha);
 
   for (const i of c.itens) {
@@ -68,6 +75,12 @@ export function cupomTexto(c: CupomDados, largura = 40): string {
   if (c.funcionario) out.push(`${c.funcionario.rotulo}: ${c.funcionario.nome}`.slice(0, largura));
   if (c.cliente) out.push(`Cliente: ${c.cliente}`.slice(0, largura));
   if (c.enderecoEntrega) out.push(`Entrega: ${c.enderecoEntrega}`.slice(0, largura * 2));
+  if (c.cancelamento) {
+    out.push(linha, centro("VENDA CANCELADA", largura));
+    out.push(`Em ${formatDataHora(c.cancelamento.em)}`.slice(0, largura));
+    out.push(`Por: ${c.cancelamento.por}`.slice(0, largura));
+    out.push(`Motivo: ${c.cancelamento.motivo}`.slice(0, largura * 2));
+  }
   out.push(linha, centro("Obrigado pela preferência!", largura), centro("Documento sem valor fiscal", largura));
   return out.join("\n");
 }

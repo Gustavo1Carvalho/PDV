@@ -38,14 +38,14 @@ isOneToOne: false
                   ]
                 },"caixa_movimentos": {
                   Row: {
-                    "caixa_id": string,"created_at": string,"criado_por": string,"id": string,"loja_id": string,"motivo": string | null,"tipo": Database["public"]['Enums']["tipo_movimento"],"valor_centavos": number
+                    "caixa_id": string,"created_at": string,"criado_por": string,"id": string,"loja_id": string,"motivo": string | null,"tipo": Database["public"]['Enums']["tipo_movimento"],"valor_centavos": number,"venda_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "caixa_id": string,"created_at"?: string,"criado_por": string,"id"?: string,"loja_id": string,"motivo"?: string | null,"tipo": Database["public"]['Enums']["tipo_movimento"],"valor_centavos": number
+                    "caixa_id": string,"created_at"?: string,"criado_por": string,"id"?: string,"loja_id": string,"motivo"?: string | null,"tipo": Database["public"]['Enums']["tipo_movimento"],"valor_centavos": number,"venda_id"?: string | null
                   }
                   Update: {
-                    "caixa_id"?: string,"created_at"?: string,"criado_por"?: string,"id"?: string,"loja_id"?: string,"motivo"?: string | null,"tipo"?: Database["public"]['Enums']["tipo_movimento"],"valor_centavos"?: number
+                    "caixa_id"?: string,"created_at"?: string,"criado_por"?: string,"id"?: string,"loja_id"?: string,"motivo"?: string | null,"tipo"?: Database["public"]['Enums']["tipo_movimento"],"valor_centavos"?: number,"venda_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -53,6 +53,12 @@ isOneToOne: false
       columns: ["loja_id","caixa_id"]
 isOneToOne: false
       referencedRelation: "caixas"
+      referencedColumns: ["loja_id","id"]
+    },{
+      foreignKeyName: "caixa_movimentos_venda_fkey"
+      columns: ["loja_id","venda_id"]
+isOneToOne: false
+      referencedRelation: "vendas"
       referencedColumns: ["loja_id","id"]
     }
                   ]
@@ -603,6 +609,9 @@ isOneToOne: false
 "ajustar_estoque":
 { Args: { "p_motivo": string,"p_produto": string,"p_quantidade": number }; Returns: Json
                            },
+"cancelar_venda":
+{ Args: { "p_devolver_dinheiro"?: boolean,"p_motivo": string,"p_venda": string }; Returns: Json
+                           },
 "contar_estoque":
 { Args: { "p_motivo"?: string,"p_produto": string,"p_quantidade": number }; Returns: Json
                            },
@@ -629,6 +638,9 @@ isOneToOne: false
                            },
 "importar_produtos":
 { Args: { "p_linhas": Json,"p_loja": string }; Returns: Json
+                           },
+"listar_vendas":
+{ Args: { "p_ate": string,"p_cliente"?: string,"p_de": string,"p_forma"?: Database["public"]['Enums']["forma_pagamento"],"p_limite"?: number,"p_loja": string,"p_operador"?: string,"p_pagina"?: number,"p_status"?: Database["public"]['Enums']["status_venda"] }; Returns: Json
                            },
 "medir_tanque":
 { Args: { "p_litros": number,"p_motivo"?: string,"p_tanque": string }; Returns: Json
@@ -668,7 +680,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "forma_pagamento": "pix"|"dinheiro"|"debito"|"credito"|"prazo","funcao_funcionario": "operador"|"frentista"|"vendedor"|"entregador","papel": "operador"|"gerente"|"dono","politica_estoque": "avisar"|"bloquear","segmento": "comercio"|"posto"|"distribuidora","status_assinatura": "teste"|"ativa"|"atrasada"|"bloqueada"|"cancelada","status_caixa": "aberto"|"fechado","status_venda": "concluida"|"cancelada","tipo_mov_estoque": "entrada"|"contagem"|"ajuste"|"descarga"|"medicao","tipo_movimento": "sangria"|"suprimento","unidade": "UN"|"KG"|"L"
+            "forma_pagamento": "pix"|"dinheiro"|"debito"|"credito"|"prazo","funcao_funcionario": "operador"|"frentista"|"vendedor"|"entregador","papel": "operador"|"gerente"|"dono","politica_estoque": "avisar"|"bloquear","segmento": "comercio"|"posto"|"distribuidora","status_assinatura": "teste"|"ativa"|"atrasada"|"bloqueada"|"cancelada","status_caixa": "aberto"|"fechado","status_venda": "concluida"|"cancelada","tipo_mov_estoque": "entrada"|"contagem"|"ajuste"|"descarga"|"medicao","tipo_movimento": "sangria"|"suprimento"|"devolucao","unidade": "UN"|"KG"|"L"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -784,7 +796,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "forma_pagamento": ["pix", "dinheiro", "debito", "credito", "prazo"],"funcao_funcionario": ["operador", "frentista", "vendedor", "entregador"],"papel": ["operador", "gerente", "dono"],"politica_estoque": ["avisar", "bloquear"],"segmento": ["comercio", "posto", "distribuidora"],"status_assinatura": ["teste", "ativa", "atrasada", "bloqueada", "cancelada"],"status_caixa": ["aberto", "fechado"],"status_venda": ["concluida", "cancelada"],"tipo_mov_estoque": ["entrada", "contagem", "ajuste", "descarga", "medicao"],"tipo_movimento": ["sangria", "suprimento"],"unidade": ["UN", "KG", "L"]
+            "forma_pagamento": ["pix", "dinheiro", "debito", "credito", "prazo"],"funcao_funcionario": ["operador", "frentista", "vendedor", "entregador"],"papel": ["operador", "gerente", "dono"],"politica_estoque": ["avisar", "bloquear"],"segmento": ["comercio", "posto", "distribuidora"],"status_assinatura": ["teste", "ativa", "atrasada", "bloqueada", "cancelada"],"status_caixa": ["aberto", "fechado"],"status_venda": ["concluida", "cancelada"],"tipo_mov_estoque": ["entrada", "contagem", "ajuste", "descarga", "medicao"],"tipo_movimento": ["sangria", "suprimento", "devolucao"],"unidade": ["UN", "KG", "L"]
           }
         }
 } as const

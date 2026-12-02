@@ -45,4 +45,16 @@ describe("cupomTexto", () => {
     expect(total).toHaveLength(40);
     expect(total.endsWith("R$ 57,00")).toBe(true);
   });
+
+  it("2ª via e venda cancelada aparecem no cupom", () => {
+    const via = cupomTexto({ ...cupom, segundaVia: true });
+    expect(via).toContain("2ª VIA");
+    expect(via).not.toContain("CANCELADA");
+    const canc = cupomTexto({ ...cupom, segundaVia: true, cancelamento: { em: "2026-11-30T22:10:00Z", por: "Gil", motivo: "Cliente desistiu" } });
+    expect(canc).toContain("*** VENDA CANCELADA ***");
+    expect(canc).toContain("Em 30/11/2026, 19:10");
+    expect(canc).toContain("Por: Gil");
+    expect(canc).toContain("Motivo: Cliente desistiu");
+    expect(Math.max(...canc.split("\n").map((l) => l.length))).toBeLessThanOrEqual(40);
+  });
 });

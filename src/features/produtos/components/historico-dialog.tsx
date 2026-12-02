@@ -18,6 +18,7 @@ const ROTULO: Record<ItemHistorico["tipo"], string> = {
   descarga: "Descarga",
   medicao: "Medição",
   venda: "Venda",
+  cancelamento: "Cancelamento de venda",
   codigo_acrescentado: "Código acrescentado",
   codigo_removido: "Código removido",
 };
@@ -79,7 +80,8 @@ function Conteudo({ p }: { p: ProdutoGestao }) {
               h.custo_unitario !== null && `${formatBRL(Number(h.custo_unitario))} cada`,
               h.custo_medio !== null && h.tipo !== "venda" && `custo médio ${formatBRL(Number(h.custo_medio))}`,
               h.motivo,
-              h.usuario && (h.tipo === "codigo_removido" ? `removido por ${nomeProprio(h.usuario)}` : nomeProprio(h.usuario)),
+              h.usuario &&
+                (h.tipo === "codigo_removido" ? `removido por ${nomeProprio(h.usuario)}` : h.tipo === "cancelamento" ? `cancelada por ${nomeProprio(h.usuario)}` : nomeProprio(h.usuario)),
             ].filter(Boolean);
             return (
               <li key={i} className="flex items-start justify-between gap-3 px-3 py-2.5 text-sm">
