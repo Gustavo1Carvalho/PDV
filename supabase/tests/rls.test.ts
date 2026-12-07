@@ -3,7 +3,7 @@
  * Rodam as migrações reais num Postgres em memória.
  */
 import { beforeAll, describe, expect, it } from "vitest";
-import { como, criarBanco, criarUsuario, deveFalhar, type Db } from "./db";
+import { como, comoAdmin, criarBanco, criarUsuario, deveFalhar, type Db } from "./db";
 
 let db: Db;
 let ana: string; // dona da loja A (posto)
@@ -29,7 +29,7 @@ beforeAll(async () => {
     return r.rows[0].id;
   });
 
-  await como(db, ana, (tx) =>
+  await comoAdmin(db, (tx) =>
     tx.query("insert into public.membros (loja_id, user_id, papel) values ($1, $2, 'operador'), ($1, $3, 'gerente')", [lojaA, olivia, gil]),
   );
 }, 30_000);
@@ -187,27 +187,27 @@ describe("papéis", () => {
     await como(db, ana, (tx) => tx.query("update public.lojas set venda_sem_estoque = 'avisar' where id = $1", [lojaA]));
   });
 
-  it("dono não pode promover alguém a dono nem rebaixar a si mesmo", async () => {
-    await deveFalhar(
-      como(db, ana, (tx) => tx.query("update public.membros set papel = 'dono' where user_id = $1", [gil])),
-    );
-    const proprio = await como(db, ana, async (tx) =>
-      (await tx.query("update public.membros set papel = 'operador' where user_id = $1", [ana])).affectedRows,
-    );
-    expect(proprio).toBe(0);
+  it("ninguém grava direto na equipe, nem o dono: só pelas funções", async () => {
+    expect(await deveFalhar(como(db, ana, (tx) => tx.query("update public.membros set papel = 'gerente' where user_id = $1", [olivia])))).toMatch(/permission denied/);
+    expect(await deveFalhar(como(db, ana, (tx) => tx.query("delete from public.membros where user_id = $1", [olivia])))).toMatch(/permission denied/);
+    expect(await deveFalhar(como(db, ana, (tx) => tx.query("insert into public.membros (loja_id, user_id) values ($1, $2)", [lojaA, bruno])))).toMatch(/permission denied/);
   });
 
-  it("operador não gerencia a equipe", async () => {
-    const afetadas = await como(db, olivia, async (tx) =>
-      (await tx.query("update public.membros set papel = 'gerente' where user_id = $1", [olivia])).affectedRows,
-    );
-    expect(afetadas).toBe(0);
+  it("dono não promove ninguém a dono nem muda a si mesmo", async () => {
+    const alterar = (quem: string, alvo: string, papel: string, ativo: boolean | null = null) =>
+      como(db, quem, (tx) => tx.query("select public.alterar_membro($1, $2, $3::public.papel, $4)", [lojaA, alvo, papel, ativo]));
+    expect(await deveFalhar(alterar(ana, gil, "dono"))).toMatch(/Escolha o papel/);
+    expect(await deveFalhar(alterar(ana, ana, "operador"))).toMatch(/seu próprio acesso/);
+    expect(await deveFalhar(alterar(gil, olivia, "gerente"))).toMatch(/Só o dono/);
+    expect(await deveFalhar(alterar(olivia, olivia, "gerente"))).toMatch(/Só o dono/);
   });
 
-  it("membro desativado perde o acesso", async () => {
-    await como(db, ana, (tx) => tx.query("update public.membros set ativo = false where user_id = $1", [olivia]));
+  it("membro desativado perde o acesso na hora; reativado volta", async () => {
+    const ativo = (v: boolean) => como(db, ana, (tx) => tx.query("select public.alterar_membro($1, $2, 'operador', $3)", [lojaA, olivia, v]));
+    await ativo(false);
     expect(await contar(db, olivia, "select 1 from public.produtos")).toBe(0);
-    await como(db, ana, (tx) => tx.query("update public.membros set ativo = true where user_id = $1", [olivia]));
+    await ativo(true);
+    expect(await contar(db, olivia, "select 1 from public.produtos")).toBeGreaterThan(0);
   });
 
   it("funções internas não ficam expostas", async () => {

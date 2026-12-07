@@ -76,3 +76,8 @@ export async function deveFalhar(p: Promise<unknown>): Promise<string> {
   }
   throw new Error("Era esperado um erro, mas a operação foi aceita.");
 }
+
+/** Preparação de teste como administrador do banco (ignora RLS e permissões). */
+export async function comoAdmin<T>(db: Db, fn: (tx: Transaction) => Promise<T>): Promise<T> {
+  return db.transaction(fn);
+}

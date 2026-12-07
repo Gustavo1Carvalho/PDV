@@ -4,7 +4,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
-import { como, criarBanco, criarUsuario, deveFalhar, type Db } from "./db";
+import { como, comoAdmin, criarBanco, criarUsuario, deveFalhar, type Db } from "./db";
 
 let db: Db;
 // Comércio
@@ -47,7 +47,7 @@ beforeAll(async () => {
   distrib = await valor<string>(dora, "select public.criar_loja('Distribuidora Gelada', 'distribuidora')");
   await valor(bruno, "select public.criar_loja('Loja do Bruno', 'comercio')");
 
-  await como(db, ana, (tx) =>
+  await comoAdmin(db, (tx) =>
     tx.query("insert into public.membros (loja_id, user_id, papel) values ($1, $2, 'operador'), ($1, $3, 'gerente')", [mercado, olivia, gil]),
   );
   // Estoque inicial (direto no banco: pelo app, só pelas funções de estoque)

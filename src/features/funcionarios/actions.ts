@@ -8,7 +8,8 @@ import { createClient } from "@/lib/supabase/server";
 
 const schema = z.object({
   nome: z.string().trim().min(2, "Informe o nome.").max(60, "Nome muito longo."),
-  funcao: z.enum(["frentista", "vendedor", "entregador", "operador"], "Escolha a função."),
+  // "operador" fica só para cadastros antigos: quem opera o caixa tem acesso pela Equipe.
+  funcao: z.enum(["vendedor", "frentista", "entregador"], "Escolha a função."),
 });
 
 /** Cadastra frentista/vendedor (gerente ou dono; o RLS também garante). */

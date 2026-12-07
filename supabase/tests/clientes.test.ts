@@ -6,7 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { validarCNPJ, validarCPF } from "@/lib/br";
-import { como, criarBanco, criarUsuario, deveFalhar, type Db } from "./db";
+import { como, comoAdmin, criarBanco, criarUsuario, deveFalhar, type Db } from "./db";
 
 let db: Db;
 let ana: string; // dona
@@ -58,7 +58,7 @@ beforeAll(async () => {
   mercado = await valor<string>(ana, "select public.criar_loja('Mercadinho', 'comercio')");
   distrib = await valor<string>(dora, "select public.criar_loja('Distribuidora', 'distribuidora')");
   await valor(bruno, "select public.criar_loja('Loja do Bruno', 'comercio')");
-  await como(db, ana, (tx) =>
+  await comoAdmin(db, (tx) =>
     tx.query("insert into public.membros (loja_id, user_id, papel) values ($1, $2, 'gerente'), ($1, $3, 'operador'), ($1, $4, 'operador')", [mercado, gil, olivia, carlos]),
   );
   arroz = (await db.query<{ id: string }>("select id from public.produtos where loja_id = $1 and nome = 'Arroz branco tipo 1 5 kg'", [mercado])).rows[0].id;

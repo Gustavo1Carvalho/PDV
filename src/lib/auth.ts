@@ -14,6 +14,8 @@ import type { Enums, Tables } from "@/types/database";
  */
 
 export const COOKIE_LOJA = "balcao_loja";
+/** Opções do cookie da loja ativa (1 ano). */
+export const COOKIE_LOJA_OPCOES = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 365 } as const;
 
 export type Papel = Enums<"papel">;
 const ORDEM: Record<Papel, number> = { operador: 0, gerente: 1, dono: 2 };

@@ -104,9 +104,9 @@ const SEGMENTOS = {
     funcionarios: [],
     clientes: [
       { nome: "Maria Aparecida Souza", telefone: "11987650001", limite_credito_centavos: 30000 },
-      { nome: "José Ferreira", telefone: "11987650002", limite_credito_centavos: 15000 },
+      { nome: "José Ferreira", telefone: "11987650002", limite_credito_centavos: 15000, perfil: "estourado" },
       { nome: "Luciana Alves", telefone: "11987650003" },
-      { nome: "Antônio Pereira", telefone: "11987650004" },
+      { nome: "Antônio Pereira", telefone: "11987650004", perfil: "atrasado" },
       { nome: "Rosângela Lima", telefone: "11987650005" },
     ],
     estoqueEspecial: { "Café torrado e moído 500 g": 5, "Sabão em pó 1 kg": 0 },
@@ -137,7 +137,8 @@ const SEGMENTOS = {
     ],
     clientes: [
       { nome: "Transportes Vale Verde", telefone: "1140028922", limite_credito_centavos: 500000 },
-      { nome: "Construtora Pedra Firme", telefone: "1140028933" },
+      { nome: "Construtora Pedra Firme", telefone: "1140028933", perfil: "atrasado" },
+      { nome: "Oficina do Beto", telefone: "11987650044", limite_credito_centavos: 80000, perfil: "estourado" },
     ],
     estoqueEspecial: { "Energético 473 ml": 4 },
     tanques: { "Gasolina comum": 0.52, "Gasolina aditivada": 0.38, Etanol: 0.61, "Diesel S10": 0.11 },
@@ -164,15 +165,25 @@ const SEGMENTOS = {
     ],
     clientes: [
       { nome: "Bar do Toninho", telefone: "11976540001", endereco: "Rua das Flores, 120 - Centro", limite_credito_centavos: 150000 },
-      { nome: "Lanchonete Esquina", telefone: "11976540002", endereco: "Av. Brasil, 845 - Vila Nova", limite_credito_centavos: 80000 },
+      { nome: "Lanchonete Esquina", telefone: "11976540002", endereco: "Av. Brasil, 845 - Vila Nova", limite_credito_centavos: 80000, perfil: "estourado" },
       { nome: "Restaurante Sabor Caseiro", telefone: "11976540003", endereco: "Rua XV de Novembro, 300 - Centro" },
-      { nome: "Espetaria Brasa Viva", telefone: "11976540004", endereco: "Rua dos Ipês, 55 - Jardim América" },
+      { nome: "Espetaria Brasa Viva", telefone: "11976540004", endereco: "Rua dos Ipês, 55 - Jardim América", perfil: "atrasado" },
       { nome: "Renato Dias", telefone: "11976540005", endereco: "Rua Acácia, 78 - Jardim Primavera" },
       { nome: "Juliana Costa", telefone: "11976540006", endereco: "Rua Palmeira, 12, ap. 31 - Vila Nova" },
       { nome: "Marcos Vieira", telefone: "11976540007", endereco: "Travessa do Sol, 9 - Centro" },
     ],
     estoqueEspecial: { "Carvão vegetal 3 kg": 3, "Vodka 1 L": 0 },
   },
+};
+
+/**
+ * Perfis de fiado (em dias atrás). "atrasado": compra a prazo até 45 dias atrás
+ * e para de pagar e de comprar; "estourado": para de pagar há 20 dias e segue
+ * comprando até passar do limite.
+ */
+const PERFIS_FIADO = {
+  atrasado: { ultimoPagamento: 45, ultimaCompra: 33 },
+  estourado: { ultimoPagamento: 20 },
 };
 
 // ── Passo 1: apagar a demo anterior ──────────────────────────────────────────
@@ -244,7 +255,8 @@ async function prepararLoja(dono, segmento, ids) {
   await admin.from("lojas").update({ status: "ativa" }).eq("id", lojaId);
   await inserir("membros", [{ loja_id: lojaId, user_id: ids.operador, papel: "operador" }]);
   if (cfg.funcionarios.length) await inserir("funcionarios", cfg.funcionarios.map(({ nome, funcao }) => ({ loja_id: lojaId, nome, funcao })));
-  await inserir("clientes", cfg.clientes.map((c) => ({ loja_id: lojaId, ...c })));
+  // "perfil" é só do gerador (não é coluna)
+  await inserir("clientes", cfg.clientes.map((c) => ({ loja_id: lojaId, nome: c.nome, telefone: c.telefone, endereco: c.endereco, limite_credito_centavos: c.limite_credito_centavos })));
 
   const loja = await carregarLoja(lojaId, segmento);
   const { produtos, bicos } = loja;
@@ -306,6 +318,44 @@ function gerarLoja(loja, ids, inicio = {}) {
   // quanto cada cliente deve (fiado), para gerar os pagamentos
   const deve = new Map(inicio.deve ?? []);
   let fundo = inicio.fundo ?? cfg.fundo;
+
+  // Fiado com cara de loja de verdade (ver PERFIS_FIADO): um cliente acima do
+  // limite e um sem pagar nada há mais de 30 dias em cada loja.
+  const cfgCliente = (c) => cfg.clientes.find((x) => x.nome === c.nome) ?? {};
+  const atrasado = clientes.find((c) => cfgCliente(c).perfil === "atrasado");
+  const estourado = clientes.find((c) => cfgCliente(c).perfil === "estourado");
+  // até onde o estourado vai: 5% a 30% acima do limite (um gerente vendeu com o aviso)
+  const tetoEstourado = estourado ? Math.round(cfgCliente(estourado).limite_credito_centavos * entre(1.05, 1.3)) : 0;
+  const diasDesde = (em) => (AGORA - em) / 864e5;
+  /** O cliente deixou de pagar nesta data? */
+  const semPagar = (clienteId, em) =>
+    (clienteId === atrasado?.id && diasDesde(em) < PERFIS_FIADO.atrasado.ultimoPagamento) ||
+    (clienteId === estourado?.id && diasDesde(em) < PERFIS_FIADO.estourado.ultimoPagamento);
+  /**
+   * A venda a prazo cabe no limite? Fora do perfil "estourado", quem passaria
+   * do limite paga de outro jeito (como o operador faria no caixa).
+   */
+  function cabeNoLimite(cliente, total, em) {
+    const limite = cfgCliente(cliente).limite_credito_centavos;
+    const saldo = deve.get(cliente.id) ?? 0;
+    if (limite == null || saldo + total <= limite) return true;
+    return cliente === estourado && diasDesde(em) < PERFIS_FIADO.estourado.ultimoPagamento && saldo < tetoEstourado;
+  }
+
+  /** Cliente de uma venda a prazo. */
+  function clienteDoFiado(em) {
+    const dias = diasDesde(em);
+    const { ultimoPagamento, ultimaCompra } = PERFIS_FIADO.atrasado;
+    if (atrasado && dias < ultimoPagamento && dias >= ultimaCompra) return atrasado;
+    const estouradoCompra = estourado && (deve.get(estourado.id) ?? 0) < tetoEstourado;
+    if (estouradoCompra && dias < PERFIS_FIADO.estourado.ultimoPagamento) return estourado;
+    for (;;) {
+      const c = clientes[inteiro(0, clientes.length - 1)];
+      if (c === atrasado && dias < ultimaCompra) continue; // sumiu
+      if (c === estourado && dias < PERFIS_FIADO.estourado.ultimoPagamento && !estouradoCompra) continue; // bloqueado
+      return c;
+    }
+  }
 
   function itemNormal(p) {
     const caixa = segmento === "distribuidora" && p.unidades_caixa && chance(0.45);
@@ -429,7 +479,7 @@ function gerarLoja(loja, ids, inicio = {}) {
       for (const [clienteId, saldo] of deve) {
         if (saldo <= 0 || !chance(0.12)) continue;
         const em = abertoEm + Math.floor(rand() * (fechadoEm - abertoEm - 30 * 6e4)) + 10 * 6e4;
-        if (em > AGORA - 6e4) continue;
+        if (em > AGORA - 6e4 || semPagar(clienteId, em)) continue;
         const valor = chance(0.65) ? saldo : Math.min(saldo, Math.max(1000, Math.floor(saldo / 2 / 1000) * 1000));
         const forma = sortear({ pix: 50, dinheiro: 40, debito: 10 });
         const recebido = forma === "dinheiro" ? recebidoEmDinheiro(valor) : valor;
@@ -465,7 +515,7 @@ function gerarLoja(loja, ids, inicio = {}) {
           cliente = clientes[inteiro(0, clientes.length - 1)];
           taxa = Number(sortear({ 500: 4, 700: 3, 800: 2, 1000: 1 }));
         }
-        if (forma === "prazo") cliente ??= clientes[inteiro(0, clientes.length - 1)];
+        if (forma === "prazo") cliente ??= clienteDoFiado(em);
 
         let desconto = 0;
         if (subtotal > 2000 && chance(0.03)) {
@@ -473,6 +523,7 @@ function gerarLoja(loja, ids, inicio = {}) {
           desconto = Math.min(desconto, Math.floor(subtotal * 0.05));
         }
         const total = subtotal - desconto + taxa;
+        if (forma === "prazo" && !cabeNoLimite(cliente, total, em)) forma = sortear({ pix: 60, dinheiro: 40 });
 
         // pagamentos (4% dividem Pix + dinheiro)
         const pags = [];
@@ -611,6 +662,17 @@ async function conferir(dono, dados) {
  * O painel de hoje confere com as vendas de hoje somadas caixa por caixa
  * (mesma regra do teste supabase/tests/painel.test.ts).
  */
+/** Fiado como o dono vê na tela de clientes; exige os dois perfis em cada loja. */
+async function conferirFiado(dono, lojaId, nome) {
+  const { data, error } = await dono.rpc("listar_clientes", { p_loja: lojaId, p_situacao: "devendo", p_limite: 200, p_pagina: 0 });
+  if (error) throw error;
+  const devendo = data.linhas;
+  const acima = devendo.filter((c) => c.limite != null && Number(c.saldo) > Number(c.limite)).length;
+  const semPagar = devendo.filter((c) => !c.ultimo_pagamento || AGORA - Date.parse(c.ultimo_pagamento) > 30 * 864e5).length;
+  if (!acima || !semPagar) throw new Error(`${nome}: a demo precisa de 1 cliente acima do limite e 1 sem pagar há 30+ dias (tem ${acima} e ${semPagar})`);
+  return { devendo: devendo.length, total: devendo.reduce((t, c) => t + Number(c.saldo), 0), acima, semPagar };
+}
+
 async function conferirPainel(dono, lojaId) {
   const { data: p, error } = await dono.rpc("painel_hoje", { p_loja: lojaId });
   if (error) throw error;
@@ -788,7 +850,7 @@ const resultados = await Promise.all(
       const total = dados.vendas.reduce((s, v) => s + v.total_centavos, 0);
       r = { loja: loja.cfg.nome, vendas: dados.vendas.length, caixas: dados.caixas.length, total, conferidos: await conferir(dono, dados) };
     }
-    return { ...r, painel: await conferirPainel(dono, lojaId) };
+    return { ...r, painel: await conferirPainel(dono, lojaId), fiado: await conferirFiado(dono, lojaId, SEGMENTOS[segmento].nome) };
   }),
 );
 
@@ -802,6 +864,7 @@ for (const r of resultados) {
     r.nota ?? `${r.vendas.toLocaleString("pt-BR")} vendas novas, ${r.caixas} caixas, ${brl(r.total)}`,
     r.conferidos ? `${r.conferidos} caixas conferidos com o banco` : null,
     `hoje: ${r.painel.vendas} vendas, ${brl(r.painel.total)} (painel confere com os caixas)`,
+    `fiado: ${r.fiado.devendo} devendo, ${brl(r.fiado.total)}, ${r.fiado.acima} acima do limite, ${r.fiado.semPagar} sem pagar há 30+ dias`,
   ].filter(Boolean);
   console.log(`  ✓ ${r.loja}: ${partes.join(" · ")}`);
 }

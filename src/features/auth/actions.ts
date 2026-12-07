@@ -17,6 +17,10 @@ export async function entrar(_: EstadoForm, fd: FormData): Promise<EstadoForm> {
   const { data, error } = await supabase.auth.signInWithPassword({ email: parsed.data.email, password: parsed.data.senha });
   if (error) return { erro: traduzirErroAuth(error), valores: valoresDe(fd) };
 
+  // Veio de um link de convite: volta para ele (é lá que a pessoa ganha a loja).
+  const destino = destinoSeguro(parsed.data.next);
+  if (destino.startsWith("/convite/")) redirect(destino);
+
   // Quem ainda não tem loja vai direto criar a sua (sem passar pelo painel,
   // que só redirecionaria para lá: economiza uma ida e volta inteira).
   const { count } = await supabase
@@ -26,7 +30,7 @@ export async function entrar(_: EstadoForm, fd: FormData): Promise<EstadoForm> {
     .eq("ativo", true);
   if (count === 0) redirect("/onboarding");
 
-  redirect(destinoSeguro(parsed.data.next));
+  redirect(destino);
 }
 
 export async function cadastrar(_: EstadoForm, fd: FormData): Promise<EstadoForm> {

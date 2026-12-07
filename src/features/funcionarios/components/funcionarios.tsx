@@ -12,6 +12,8 @@ import { alternarFuncionario, criarFuncionario } from "../actions";
 
 const FUNCAO = { frentista: "Frentista", vendedor: "Vendedor", entregador: "Entregador", operador: "Operador" } as const;
 type Funcao = keyof typeof FUNCAO;
+/** Opções para cadastrar. "Operador" só aparece em cadastros antigos: quem opera o caixa entra pela Equipe. */
+const FUNCOES_NOVAS = ["vendedor", "frentista", "entregador"] as const satisfies Funcao[];
 
 export function Funcionarios({
   lista,
@@ -68,7 +70,7 @@ export function Funcionarios({
             <Select name="funcao" defaultValue={funcaoPadrao}>
               <SelectTrigger id="funcao" className="w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
-                {(Object.keys(FUNCAO) as Funcao[]).map((k) => (
+                {FUNCOES_NOVAS.map((k) => (
                   <SelectItem key={k} value={k}>{FUNCAO[k]}</SelectItem>
                 ))}
               </SelectContent>

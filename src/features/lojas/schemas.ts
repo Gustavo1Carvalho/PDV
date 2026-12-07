@@ -22,3 +22,12 @@ export const criarLojaSchema = z.object({
 });
 
 export type CriarLoja = z.infer<typeof criarLojaSchema>;
+
+/** Configurações da loja (só o dono altera). Desconto em % inteiro (0 a 100). */
+export const configLojaSchema = z.object({
+  nome: criarLojaSchema.shape.nome,
+  cnpj: criarLojaSchema.shape.cnpj,
+  telefone: criarLojaSchema.shape.telefone,
+  descontoMax: z.coerce.number("Informe o desconto máximo.").int("Use um número inteiro, sem vírgula.").min(0, "Mínimo 0%.").max(100, "Máximo 100%."),
+  vendaSemEstoque: z.enum(["avisar", "bloquear"], "Escolha o que fazer quando faltar estoque."),
+});

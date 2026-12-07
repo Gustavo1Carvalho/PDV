@@ -144,14 +144,14 @@ isOneToOne: false
                   ]
                 },"convites": {
                   Row: {
-                    "aceito_em": string | null,"created_at": string,"criado_por": string | null,"email": string,"expira_em": string,"id": string,"loja_id": string,"papel": Database["public"]['Enums']["papel"]
+                    "aceito_em": string | null,"aceito_por": string | null,"cancelado_em": string | null,"created_at": string,"criado_por": string | null,"email": string | null,"expira_em": string,"id": string,"loja_id": string,"nome": string | null,"papel": Database["public"]['Enums']["papel"],"telefone": string | null,"token_hash": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "aceito_em"?: string | null,"created_at"?: string,"criado_por"?: string | null,"email": string,"expira_em"?: string,"id"?: string,"loja_id": string,"papel"?: Database["public"]['Enums']["papel"]
+                    "aceito_em"?: string | null,"aceito_por"?: string | null,"cancelado_em"?: string | null,"created_at"?: string,"criado_por"?: string | null,"email"?: string | null,"expira_em"?: string,"id"?: string,"loja_id": string,"nome"?: string | null,"papel"?: Database["public"]['Enums']["papel"],"telefone"?: string | null,"token_hash"?: string | null
                   }
                   Update: {
-                    "aceito_em"?: string | null,"created_at"?: string,"criado_por"?: string | null,"email"?: string,"expira_em"?: string,"id"?: string,"loja_id"?: string,"papel"?: Database["public"]['Enums']["papel"]
+                    "aceito_em"?: string | null,"aceito_por"?: string | null,"cancelado_em"?: string | null,"created_at"?: string,"criado_por"?: string | null,"email"?: string | null,"expira_em"?: string,"id"?: string,"loja_id"?: string,"nome"?: string | null,"papel"?: Database["public"]['Enums']["papel"],"telefone"?: string | null,"token_hash"?: string | null
                   }
                   Relationships: [
                     {
@@ -589,6 +589,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"_hash_convite":
+{ Args: { "p_token": string }; Returns: string
+                           },
 "_ler_etiqueta":
 { Args: { "p_codigo": string,"p_loja": Omit<Database["public"]['Tables']["lojas"]['Row'], Database["public"]['Tables']["lojas"]['ComputedFields']> }; Returns: Record<string, unknown>
                            },
@@ -647,8 +650,17 @@ isOneToOne: false
 "abrir_caixa":
 { Args: { "p_fundo_centavos": number,"p_loja": string }; Returns: string
                            },
+"aceitar_convite":
+{ Args: { "p_token": string }; Returns: string
+                           },
 "ajustar_estoque":
 { Args: { "p_motivo": string,"p_produto": string,"p_quantidade": number }; Returns: Json
+                           },
+"alterar_membro":
+{ Args: { "p_ativo": boolean,"p_loja": string,"p_papel": Database["public"]['Enums']["papel"],"p_user": string }; Returns: undefined
+                           },
+"cancelar_convite":
+{ Args: { "p_convite": string }; Returns: undefined
                            },
 "cancelar_venda":
 { Args: { "p_devolver_dinheiro"?: boolean,"p_motivo": string,"p_venda": string }; Returns: Json
@@ -658,6 +670,9 @@ isOneToOne: false
                            },
 "credito_cliente":
 { Args: { "p_cliente": string }; Returns: Json
+                           },
+"criar_convite":
+{ Args: { "p_loja": string,"p_nome"?: string,"p_papel": Database["public"]['Enums']["papel"],"p_telefone"?: string }; Returns: Json
                            },
 "criar_loja":
 { Args: { "p_cnpj"?: string,"p_nome": string,"p_segmento": Database["public"]['Enums']["segmento"],"p_telefone"?: string }; Returns: string
@@ -692,6 +707,9 @@ isOneToOne: false
 "listar_clientes":
 { Args: { "p_busca"?: string,"p_limite"?: number,"p_loja": string,"p_pagina"?: number,"p_situacao"?: string }; Returns: Json
                            },
+"listar_equipe":
+{ Args: { "p_loja": string }; Returns: Json
+                           },
 "listar_vendas":
 { Args: { "p_ate": string,"p_cliente"?: string,"p_de": string,"p_forma"?: Database["public"]['Enums']["forma_pagamento"],"p_limite"?: number,"p_loja": string,"p_operador"?: string,"p_pagina"?: number,"p_status"?: Database["public"]['Enums']["status_venda"] }; Returns: Json
                            },
@@ -700,6 +718,9 @@ isOneToOne: false
                            },
 "meu_papel":
 { Args: { "p_loja": string }; Returns: Database["public"]['Enums']["papel"]
+                           },
+"meus_acessos_desativados":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "minhas_lojas":
 { Args: { "p_minimo"?: Database["public"]['Enums']["papel"] }; Returns: string[]
@@ -733,6 +754,9 @@ isOneToOne: false
                            },
 "sugestao_fundo":
 { Args: { "p_loja": string }; Returns: number
+                           },
+"ver_convite":
+{ Args: { "p_token": string }; Returns: Json
                            },
 "vincular_codigo":
 { Args: { "p_codigo": string,"p_produto": string }; Returns: boolean
