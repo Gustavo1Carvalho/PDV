@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cupomTexto, type CupomDados } from "./cupom";
+import { comprovanteTexto, cupomTexto, type CupomDados } from "./cupom";
 
 const cupom: CupomDados = {
   loja: { nome: "Posto Estrela", cnpj: "11222333000181", telefone: "11987654321" },
@@ -56,5 +56,23 @@ describe("cupomTexto", () => {
     expect(canc).toContain("Por: Gil");
     expect(canc).toContain("Motivo: Cliente desistiu");
     expect(Math.max(...canc.split("\n").map((l) => l.length))).toBeLessThanOrEqual(40);
+  });
+});
+
+describe("comprovante de pagamento do fiado", () => {
+  const base = { numero: 12, cliente: "Maria Aparecida", forma: "dinheiro" as const, valor: 5000, recebido: 6000, troco: 1000, saldo: 6160, caixaNumero: 3, operador: "Olivia", loja: "Mercadinho", emitidoEm: "2026-12-02T15:00:00Z" };
+  it("mostra pago, troco e o que ainda está em aberto", () => {
+    const t = comprovanteTexto(base, 40);
+    expect(t).toContain("COMPROVANTE DE PAGAMENTO");
+    expect(t).toMatch(/Recebimento nº 12 +02\/12\/2026/);
+    expect(t).toMatch(/Pago \(Dinheiro\) +R\$ 50,00/);
+    expect(t).toMatch(/Troco +R\$ 10,00/);
+    expect(t).toMatch(/Ainda em aberto +R\$ 61,60/);
+    expect(t.split("\n").every((l) => l.length <= 40)).toBe(true);
+  });
+  it("conta quitada, sem troco", () => {
+    const t = comprovanteTexto({ ...base, forma: "pix", recebido: 5000, troco: 0, saldo: 0 }, 32);
+    expect(t).toContain("CONTA QUITADA");
+    expect(t).not.toContain("Troco");
   });
 });

@@ -148,10 +148,10 @@ describe("papéis", () => {
     expect(afetadas).toBe(1);
   });
 
-  it("operador cadastra cliente no balcão, mas não exclui", async () => {
-    await como(db, olivia, (tx) => tx.query("insert into public.clientes (loja_id, nome) values ($1, 'Dona Maria')", [lojaA]));
-    const apagados = await como(db, olivia, async (tx) => (await tx.query("delete from public.clientes")).affectedRows);
-    expect(apagados).toBe(0);
+  it("operador cadastra cliente no balcão (pela função), mas não exclui nem grava direto", async () => {
+    await como(db, olivia, (tx) => tx.query("select public.salvar_cliente($1::jsonb)", [JSON.stringify({ loja_id: lojaA, nome: "Dona Maria" })]));
+    expect(await deveFalhar(como(db, olivia, (tx) => tx.query("delete from public.clientes")))).toMatch(/permission denied/);
+    expect(await deveFalhar(como(db, olivia, (tx) => tx.query("insert into public.clientes (loja_id, nome) values ($1, 'Direto')", [lojaA])))).toMatch(/permission denied/);
   });
 
   it("ninguém muda o status da assinatura pela API, nem o dono", async () => {

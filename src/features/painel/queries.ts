@@ -33,6 +33,12 @@ export type PainelHoje = {
     total: number;
   }[];
   ultimas: { venda_id: string; numero: number; criada_em: string; total: number; itens: number; formas: FormaPagamento[] | null }[];
+  /** vendas com entrega hoje (total com a taxa; taxas à parte) */
+  entregas: { vendas: number; total: number; taxas: number };
+  /** pagamentos de fiado recebidos hoje (operador: só os dele) */
+  recebido_hoje: { quantidade: number; total: number };
+  /** tudo o que os clientes devem (não só hoje); null para o operador */
+  a_prazo: { total: number; clientes: number } | null;
   ja_vendeu: boolean;
 };
 

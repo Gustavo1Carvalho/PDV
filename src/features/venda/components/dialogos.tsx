@@ -196,7 +196,10 @@ export function ClienteDialog({ aberto, onEscolher, onClose }: { aberto: boolean
                     onClick={() => onEscolher(c)}
                     className="flex w-full flex-col items-start rounded-lg px-3 py-2.5 text-left hover:bg-muted pointer-coarse:py-3.5"
                   >
-                    <span className="font-medium">{c.nome}</span>
+                    <span className="flex w-full items-baseline justify-between gap-2">
+                      <span className="font-medium">{c.nome}</span>
+                      {c.saldo > 0 && <span className="num shrink-0 text-xs text-muted-foreground">deve {formatBRL(c.saldo)}</span>}
+                    </span>
                     <span className="text-xs text-muted-foreground">
                       {[c.telefone && formatarTelefone(c.telefone), c.endereco].filter(Boolean).join(" · ") || "sem telefone"}
                     </span>

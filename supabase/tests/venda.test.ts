@@ -181,7 +181,7 @@ describe("finalizar_venda", () => {
     expect(r).toMatchObject({ total_centavos: 3180, troco_centavos: 2820 });
     expect(await deveFalhar(vender(olivia, { loja_id: mercado, itens: [{ produto_id: sabao, quantidade: "1" }], pagamentos: [{ forma: "pix", valor_centavos: 1000 }] }))).toMatch(/não fecha com o total/);
     expect(await deveFalhar(vender(olivia, { loja_id: mercado, itens: [{ produto_id: sabao, quantidade: "1" }], pagamentos: [{ forma: "prazo", valor_centavos: 1590 }] }))).toMatch(/a prazo exige um cliente/);
-    const cliente = await valor<string>(olivia, "insert into public.clientes (loja_id, nome) values ($1, 'Dona Maria') returning id", [mercado]);
+    const cliente = await valor<string>(olivia, "select public.salvar_cliente($1::jsonb)", [JSON.stringify({ loja_id: mercado, nome: "Dona Maria" })]);
     const fiado = await vender(olivia, { loja_id: mercado, cliente_id: cliente, itens: [{ produto_id: sabao, quantidade: "1" }], pagamentos: [{ forma: "prazo", valor_centavos: 1590 }] });
     expect(fiado.total_centavos).toBe(1590);
   });
@@ -219,7 +219,7 @@ describe("distribuidora", () => {
   it("entrega exige cliente e endereço; taxa entra no total", async () => {
     const gelo = await produto(dora, distrib, "Gelo em cubos 5 kg");
     expect(await deveFalhar(vender(dora, { loja_id: distrib, entrega: { ativa: true, taxa_centavos: 500 }, itens: [{ produto_id: gelo, quantidade: "1" }], pagamentos: [{ forma: "pix", valor_centavos: 1700 }] }))).toMatch(/Entrega exige um cliente/);
-    const cliente = await valor<string>(dora, "insert into public.clientes (loja_id, nome, endereco) values ($1, 'Bar do Zé', 'Rua A, 10') returning id", [distrib]);
+    const cliente = await valor<string>(dora, "select public.salvar_cliente($1::jsonb)", [JSON.stringify({ loja_id: distrib, nome: "Bar do Zé", endereco: "Rua A, 10" })]);
     const r = await vender(dora, { loja_id: distrib, cliente_id: cliente, entrega: { ativa: true, taxa_centavos: 500 }, itens: [{ produto_id: gelo, quantidade: "1" }], pagamentos: [{ forma: "pix", valor_centavos: 1700 }] });
     expect(r.total_centavos).toBe(1700);
     expect(await valor(dora, "select endereco_entrega from public.vendas where id = $1", [r.venda_id])).toBe("Rua A, 10");

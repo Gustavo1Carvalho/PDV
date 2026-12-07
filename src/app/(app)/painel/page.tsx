@@ -40,14 +40,57 @@ async function Painel({ searchParams }: Pick<PageProps<"/painel">, "searchParams
     <>
       <PageHeader title={`Olá, ${primeiroNome}`} description={`${loja.nome} · ${SEGMENTO_INFO[loja.segmento].nome}`} className="mb-0" />
       {!hoje.ja_vendeu && <PrimeirosPassos loja={loja} bemVindo={params["bem-vindo"] === "1"} />}
-      <Hoje hoje={hoje} posto={loja.segmento === "posto"} />
+      <Hoje hoje={hoje} posto={loja.segmento === "posto"} distribuidora={loja.segmento === "distribuidora"} />
     </>
+  );
+}
+
+// ── A prazo e entregas ────────────────────────────────────────────────────────
+
+/**
+ * "A prazo em aberto" (gerente/dono: tudo o que falta receber, não só hoje),
+ * fiado recebido hoje e, na distribuidora, as entregas de hoje.
+ */
+function Contas({ hoje, distribuidora }: { hoje: PainelHoje; distribuidora: boolean }) {
+  const { a_prazo: aPrazo, recebido_hoje: recebido, entregas } = hoje;
+  const mostrarRecebido = !aPrazo && recebido.total > 0;
+  if (!aPrazo && !distribuidora && !mostrarRecebido) return null;
+  const qtd = (n: number, um: string, varios: string) => `${formatInteiro(n)} ${n === 1 ? um : varios}`;
+
+  return (
+    <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Contas a receber e entregas">
+      {aPrazo && (
+        <Link href="/clientes?situacao=devendo" className="rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/40" aria-label={`A prazo em aberto: ${formatBRL(aPrazo.total)}. Ver clientes devendo`}>
+          <StatCard
+            label="A prazo em aberto"
+            value={formatBRL(aPrazo.total)}
+            hint={
+              <span>
+                {aPrazo.clientes ? qtd(aPrazo.clientes, "cliente devendo", "clientes devendo") : "ninguém devendo"}
+                {recebido.total > 0 && ` · recebido hoje ${formatBRL(recebido.total)}`}
+              </span>
+            }
+            className="h-full transition-colors hover:border-foreground/20"
+          />
+        </Link>
+      )}
+      {mostrarRecebido && (
+        <StatCard label="Fiado recebido hoje" value={formatBRL(recebido.total)} hint={<span>{qtd(recebido.quantidade, "pagamento", "pagamentos")}</span>} />
+      )}
+      {distribuidora && (
+        <StatCard
+          label="Entregas hoje"
+          value={formatBRL(entregas.total)}
+          hint={<span>{entregas.vendas ? `${qtd(entregas.vendas, "entrega", "entregas")} · taxas ${formatBRL(entregas.taxas)}` : "nenhuma entrega ainda"}</span>}
+        />
+      )}
+    </section>
   );
 }
 
 // ── Hoje ──────────────────────────────────────────────────────────────────────
 
-function Hoje({ hoje, posto }: { hoje: PainelHoje; posto: boolean }) {
+function Hoje({ hoje, posto, distribuidora }: { hoje: PainelHoje; posto: boolean; distribuidora: boolean }) {
   const ticket = hoje.vendas ? Math.round(hoje.total / hoje.vendas) : 0;
   const ticketAnterior = hoje.anterior.vendas ? Math.round(hoje.anterior.total / hoje.anterior.vendas) : 0;
   const litros = hoje.combustiveis.reduce((s, c) => s + c.litros, 0);
@@ -88,6 +131,8 @@ function Hoje({ hoje, posto }: { hoje: PainelHoje; posto: boolean }) {
           <StatCard label="Caixas abertos" value={formatInteiro(hoje.caixas_hoje.filter((c) => c.aberto).length)} />
         )}
       </div>
+
+      <Contas hoje={hoje} distribuidora={distribuidora} />
 
       {posto ? (
         <div className="grid gap-3 md:grid-cols-2">

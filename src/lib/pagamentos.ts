@@ -38,6 +38,8 @@ export type ResumoCaixa = {
   devolucoes?: number;
   /** vendas deste caixa que foram canceladas (não contam nos totais) */
   canceladas?: { vendas: number; total: number };
+  /** pagamentos de fiado recebidos neste caixa (fechamentos antigos não têm) */
+  recebimentos?: { quantidade: number; total: number; por_forma: Partial<Record<FormaPagamento, number>> };
   dinheiro_esperado: number;
   por_funcionario: {
     funcionario_id: string;
@@ -53,3 +55,6 @@ export type ResumoCaixa = {
   /** quanto ficou na gaveta para o próximo caixa */
   deixado?: number;
 };
+
+/** Fiado recebido no caixa numa forma (entra na conferência da maquininha/Pix). */
+export const recebidoNaForma = (resumo: Pick<ResumoCaixa, "recebimentos">, forma: FormaPagamento) => resumo.recebimentos?.por_forma[forma] ?? 0;

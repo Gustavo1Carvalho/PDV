@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Loader2Icon, PlusIcon, WifiOffIcon, XIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Loader2Icon, NotebookPenIcon, PlusIcon, TriangleAlertIcon, WifiOffIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PaymentMethods } from "@/components/pdv/payment-methods";
@@ -10,12 +10,15 @@ import { FormAlert } from "@/components/shared/form";
 import { Kbd } from "@/components/shared/kbd";
 import { formatBRL } from "@/lib/money";
 import { FORMA_NOME, type FormaPagamento } from "@/lib/pagamentos";
+import { creditoCliente } from "../actions";
 import { situacaoPagamentos, type Pagamento } from "../carrinho";
+import type { CreditoCliente } from "../tipos";
 
 export function PagamentoDialog({
   aberto,
   total,
-  temCliente,
+  cliente,
+  gerente,
   enviando,
   erro,
   falhaRede,
@@ -24,7 +27,10 @@ export function PagamentoDialog({
 }: {
   aberto: boolean;
   total: number;
-  temCliente: boolean;
+  /** cliente da venda (a prazo exige um) */
+  cliente: { id: string; nome: string } | null;
+  /** gerente/dono passa do limite de crédito com aviso; operador não */
+  gerente: boolean;
   enviando: boolean;
   erro: string | null;
   falhaRede: boolean;
@@ -37,7 +43,8 @@ export function PagamentoDialog({
         {aberto && (
           <Formulario
             total={total}
-            temCliente={temCliente}
+            cliente={cliente}
+            gerente={gerente}
             enviando={enviando}
             erro={erro}
             falhaRede={falhaRede}
@@ -52,7 +59,8 @@ export function PagamentoDialog({
 
 function Formulario({
   total,
-  temCliente,
+  cliente,
+  gerente,
   enviando,
   erro,
   falhaRede,
@@ -70,7 +78,24 @@ function Formulario({
   const todos = atual ? [...lista, atual] : lista;
   const s = situacaoPagamentos(total, todos);
   const podeDividir = !!atual && valor > 0 && valor < falta;
-  const podeFinalizar = s.fecha && !enviando && (total === 0 || todos.length > 0);
+  const temCliente = !!cliente;
+
+  // Crédito do cliente (saldo e limite atualizados, para avisar antes de vender a prazo).
+  const [credito, setCredito] = useState<CreditoCliente | null>(null);
+  useEffect(() => {
+    if (!cliente) return;
+    let vivo = true;
+    creditoCliente(cliente.id).then((c) => vivo && setCredito(c));
+    return () => {
+      vivo = false;
+    };
+  }, [cliente]);
+  const aPrazo = todos.filter((p) => p.forma === "prazo").reduce((soma, p) => soma + p.valor, 0);
+  const novoSaldo = credito ? credito.saldo + aPrazo : 0;
+  const acimaDoLimite = aPrazo > 0 && credito?.limite != null && novoSaldo > credito.limite;
+  const bloqueadoPeloLimite = acimaDoLimite && !gerente;
+
+  const podeFinalizar = s.fecha && !enviando && (total === 0 || todos.length > 0) && !bloqueadoPeloLimite;
 
   function escolher(f: FormaPagamento) {
     setForma(f);
@@ -170,6 +195,44 @@ function Formulario({
       )}
 
       {s.recebidoInsuficiente && <p className="text-sm text-negative">Valor recebido menor que o valor em dinheiro.</p>}
+
+      {cliente && aPrazo > 0 && credito && (
+        <div
+          role={acimaDoLimite ? "alert" : "status"}
+          className={
+            bloqueadoPeloLimite
+              ? "flex items-start gap-3 rounded-xl bg-negative-soft px-4 py-3 text-sm"
+              : acimaDoLimite
+                ? "flex items-start gap-3 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm"
+                : "flex items-start gap-3 rounded-xl bg-muted px-4 py-3 text-sm"
+          }
+        >
+          {acimaDoLimite ? (
+            <TriangleAlertIcon className={bloqueadoPeloLimite ? "mt-0.5 size-4 shrink-0 text-negative" : "mt-0.5 size-4 shrink-0 text-warning"} />
+          ) : (
+            <NotebookPenIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          )}
+          <div className="flex flex-col gap-0.5">
+            {acimaDoLimite ? (
+              <p className="font-medium">
+                {credito.limite === 0
+                  ? `${cliente.nome} não tem crédito liberado para comprar a prazo.`
+                  : `Passa do limite de crédito de ${cliente.nome}.`}
+              </p>
+            ) : null}
+            <p className={acimaDoLimite ? "text-muted-foreground" : undefined}>
+              {credito.saldo > 0 ? <>Já deve <strong className="num">{formatBRL(credito.saldo)}</strong>. </> : "Não deve nada. "}
+              Com esta compra: <strong className="num">{formatBRL(novoSaldo)}</strong>
+              {credito.limite != null ? <> (limite <span className="num">{formatBRL(credito.limite)}</span>).</> : " (sem limite)."}
+            </p>
+            {acimaDoLimite && (
+              <p className="text-muted-foreground">
+                {bloqueadoPeloLimite ? "Peça a um gerente para finalizar, ou receba de outra forma." : "Como gerente, você pode finalizar mesmo assim."}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       {falhaRede && (
         <div role="alert" className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm">

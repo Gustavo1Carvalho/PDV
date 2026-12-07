@@ -84,3 +84,35 @@ export function cupomTexto(c: CupomDados, largura = 40): string {
   out.push(linha, centro("Obrigado pela preferência!", largura), centro("Documento sem valor fiscal", largura));
   return out.join("\n");
 }
+
+/** Comprovante de pagamento do fiado (recebimento). */
+export type ComprovanteRecebimento = {
+  numero: number;
+  cliente: string;
+  forma: FormaPagamento;
+  valor: number;
+  recebido: number;
+  troco: number;
+  /** quanto o cliente ainda deve depois deste pagamento (negativo = crédito) */
+  saldo: number;
+  caixaNumero: number;
+  operador: string;
+  loja: string;
+  emitidoEm: string;
+};
+
+export function comprovanteTexto(c: ComprovanteRecebimento, largura = 40): string {
+  const linha = "-".repeat(largura);
+  const out: string[] = [];
+  out.push(centro(c.loja.toUpperCase(), largura), linha, centro("COMPROVANTE DE PAGAMENTO", largura), centro("(conta a prazo)", largura), linha);
+  out.push(lado(`Recebimento nº ${c.numero}`, formatDataHora(c.emitidoEm), largura));
+  out.push(`Cliente: ${c.cliente}`.slice(0, largura), linha);
+  out.push(lado(`Pago (${FORMA_NOME[c.forma]})`, brl(c.valor), largura));
+  if (c.troco > 0) out.push(lado("  Recebido", brl(c.recebido), largura), lado("  Troco", brl(c.troco), largura));
+  out.push(linha);
+  if (c.saldo > 0) out.push(lado("Ainda em aberto", brl(c.saldo), largura));
+  else if (c.saldo < 0) out.push(lado("Crédito do cliente", brl(-c.saldo), largura));
+  else out.push(centro("CONTA QUITADA", largura));
+  out.push(linha, `Caixa nº ${c.caixaNumero} · ${c.operador}`.slice(0, largura), centro("Obrigado!", largura));
+  return out.join("\n");
+}

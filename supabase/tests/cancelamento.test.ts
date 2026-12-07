@@ -197,7 +197,7 @@ describe("lista de vendas", () => {
     expect(doCarlos.linhas.length).toBeGreaterThan(0);
     expect(doCarlos.linhas.every((x) => x.operador === "carlos")).toBe(true);
 
-    const cliente = await valor<string>(ana, "insert into public.clientes (loja_id, nome) values ($1, 'Dona Maria') returning id", [mercado]);
+    const cliente = await valor<string>(ana, "select public.salvar_cliente($1::jsonb)", [JSON.stringify({ loja_id: mercado, nome: "Dona Maria" })]);
     await vender(olivia, { loja_id: mercado, cliente_id: cliente, itens: [{ produto_id: arroz, quantidade: "1" }], pagamentos: [{ forma: "prazo", valor_centavos: 2790 }] });
     const daMaria = await listar(ana, { cliente });
     expect(daMaria.linhas).toEqual([expect.objectContaining({ cliente: "Dona Maria", formas: ["prazo"] })]);

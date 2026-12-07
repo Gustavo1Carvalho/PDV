@@ -103,8 +103,8 @@ const SEGMENTOS = {
     quilos: { "Banana prata": [0.5, 2], Tomate: [0.3, 1.5], Batata: [0.5, 2.5], "Pão francês": [0.15, 0.9], "Queijo muçarela fatiado": [0.15, 0.5], "Presunto fatiado": [0.1, 0.4] },
     funcionarios: [],
     clientes: [
-      { nome: "Maria Aparecida Souza", telefone: "11987650001" },
-      { nome: "José Ferreira", telefone: "11987650002" },
+      { nome: "Maria Aparecida Souza", telefone: "11987650001", limite_credito_centavos: 30000 },
+      { nome: "José Ferreira", telefone: "11987650002", limite_credito_centavos: 15000 },
       { nome: "Luciana Alves", telefone: "11987650003" },
       { nome: "Antônio Pereira", telefone: "11987650004" },
       { nome: "Rosângela Lima", telefone: "11987650005" },
@@ -136,7 +136,7 @@ const SEGMENTOS = {
       { nome: "Lucas", funcao: "frentista", turno: "operador" },
     ],
     clientes: [
-      { nome: "Transportes Vale Verde", telefone: "1140028922" },
+      { nome: "Transportes Vale Verde", telefone: "1140028922", limite_credito_centavos: 500000 },
       { nome: "Construtora Pedra Firme", telefone: "1140028933" },
     ],
     estoqueEspecial: { "Energético 473 ml": 4 },
@@ -163,8 +163,8 @@ const SEGMENTOS = {
       { nome: "Paulo", funcao: "entregador", turno: null },
     ],
     clientes: [
-      { nome: "Bar do Toninho", telefone: "11976540001", endereco: "Rua das Flores, 120 - Centro" },
-      { nome: "Lanchonete Esquina", telefone: "11976540002", endereco: "Av. Brasil, 845 - Vila Nova" },
+      { nome: "Bar do Toninho", telefone: "11976540001", endereco: "Rua das Flores, 120 - Centro", limite_credito_centavos: 150000 },
+      { nome: "Lanchonete Esquina", telefone: "11976540002", endereco: "Av. Brasil, 845 - Vila Nova", limite_credito_centavos: 80000 },
       { nome: "Restaurante Sabor Caseiro", telefone: "11976540003", endereco: "Rua XV de Novembro, 300 - Centro" },
       { nome: "Espetaria Brasa Viva", telefone: "11976540004", endereco: "Rua dos Ipês, 55 - Jardim América" },
       { nome: "Renato Dias", telefone: "11976540005", endereco: "Rua Acácia, 78 - Jardim Primavera" },
@@ -299,9 +299,12 @@ function gerarLoja(loja, ids, inicio = {}) {
   };
   const funcPor = new Map(funcionarios.map((f) => [f.nome, f.id]));
   const nomeFunc = new Map(funcionarios.map((f) => [f.id, f.nome]));
-  const out = { caixas: [], vendas: [], itens: [], custos: [], pagamentos: [], movimentos: [] };
+  const out = { caixas: [], vendas: [], itens: [], custos: [], pagamentos: [], movimentos: [], recebimentos: [] };
   let numVenda = inicio.numVenda ?? 0;
   let numCaixa = inicio.numCaixa ?? 0;
+  let numRecebimento = inicio.numRecebimento ?? 0;
+  // quanto cada cliente deve (fiado), para gerar os pagamentos
+  const deve = new Map(inicio.deve ?? []);
   let fundo = inicio.fundo ?? cfg.fundo;
 
   function itemNormal(p) {
@@ -402,6 +405,7 @@ function gerarLoja(loja, ids, inicio = {}) {
         vendas: 0, total: 0, descontos: 0, sup: 0, sang: 0,
         porForma: { pix: 0, dinheiro: 0, debito: 0, credito: 0, prazo: 0 },
         func: new Map(),
+        rec: { quantidade: 0, total: 0, porForma: {} },
       };
       let gaveta = fundo;
       const movs = [];
@@ -419,6 +423,27 @@ function gerarLoja(loja, ids, inicio = {}) {
         for (let i = 0; i < n; i++) horarios.push(inicio + h * 36e5 + Math.floor(rand() * 36e5));
       }
       horarios.sort((a, b) => a - b);
+
+      // Pagamentos de fiado neste turno: decididos pelo que cada cliente deve agora
+      // (no turno a dívida só cresce, então o pagamento nunca passa do saldo).
+      for (const [clienteId, saldo] of deve) {
+        if (saldo <= 0 || !chance(0.12)) continue;
+        const em = abertoEm + Math.floor(rand() * (fechadoEm - abertoEm - 30 * 6e4)) + 10 * 6e4;
+        if (em > AGORA - 6e4) continue;
+        const valor = chance(0.65) ? saldo : Math.min(saldo, Math.max(1000, Math.floor(saldo / 2 / 1000) * 1000));
+        const forma = sortear({ pix: 50, dinheiro: 40, debito: 10 });
+        const recebido = forma === "dinheiro" ? recebidoEmDinheiro(valor) : valor;
+        numRecebimento++;
+        out.recebimentos.push({
+          loja_id: lojaId, numero: numRecebimento, cliente_id: clienteId, caixa_id: caixaId, forma, valor_centavos: valor,
+          recebido_centavos: recebido, troco_centavos: recebido - valor, chave_idempotencia: randomUUID(), criado_por: operadorId, created_at: iso(em),
+        });
+        deve.set(clienteId, saldo - valor);
+        r.rec.quantidade++;
+        r.rec.total += valor;
+        r.rec.porForma[forma] = (r.rec.porForma[forma] ?? 0) + valor;
+        if (forma === "dinheiro") gaveta += valor;
+      }
 
       for (const em of horarios) {
         if (em > AGORA - 6e4) break;
@@ -481,6 +506,7 @@ function gerarLoja(loja, ids, inicio = {}) {
           out.pagamentos.push({ loja_id: lojaId, venda_id: vendaId, forma: p.forma, valor_centavos: p.valor, recebido_centavos: p.recebido, troco_centavos: p.recebido - p.valor });
           r.porForma[p.forma] += p.valor;
           if (p.forma === "dinheiro") gaveta += p.valor;
+          if (p.forma === "prazo") deve.set(cliente.id, (deve.get(cliente.id) ?? 0) + p.valor);
         }
 
         r.vendas++;
@@ -521,7 +547,7 @@ function gerarLoja(loja, ids, inicio = {}) {
         continue;
       }
 
-      const esperado = fundo + r.porForma.dinheiro + r.sup - r.sang;
+      const esperado = fundo + r.porForma.dinheiro + r.sup - r.sang + (r.rec.porForma.dinheiro ?? 0);
       const diferenca = chance(0.8) ? 0 : chance(0.6) ? -inteiro(5, 50) * 10 : chance(0.6) ? inteiro(1, 20) * 10 : -inteiro(50, 200) * 10;
       const contado = Math.max(0, esperado + diferenca);
       const deixado = Math.min(cfg.fundo, contado);
@@ -544,13 +570,15 @@ function gerarLoja(loja, ids, inicio = {}) {
         resumo: {
           caixa_id: caixaId, numero: numCaixa, fundo, vendas: r.vendas, total_vendido: r.total, descontos: r.descontos,
           por_forma: r.porForma, suprimentos: r.sup, sangrias: r.sang, dinheiro_esperado: esperado,
+          devolucoes: 0, canceladas: { vendas: 0, total: 0 },
+          recebimentos: { quantidade: r.rec.quantidade, total: r.rec.total, por_forma: r.rec.porForma },
           por_funcionario: porFuncionario, contado, diferenca: contado - esperado, deixado,
         },
       });
       fundo = deixado; // o próximo caixa abre com o que ficou na gaveta
     }
   }
-  return { ...out, numVenda, numCaixa };
+  return { ...out, numVenda, numCaixa, numRecebimento };
 }
 
 // ── Passo 4: conferir com o banco ────────────────────────────────────────────
@@ -572,6 +600,9 @@ async function conferir(dono, dados) {
       throw new Error(`Caixa ${c.numero}: totais por forma diferentes`);
     }
     if (norm(data.por_funcionario) !== norm(c.resumo.por_funcionario)) throw new Error(`Caixa ${c.numero}: acerto por funcionário diferente`);
+    if (JSON.stringify(ordenar(data.recebimentos)) !== JSON.stringify(ordenar(c.resumo.recebimentos))) {
+      throw new Error(`Caixa ${c.numero}: recebimentos de fiado diferentes`);
+    }
   }
   return amostra.length;
 }
@@ -612,9 +643,11 @@ async function gravar(lojaId, dados) {
   await inserir("venda_item_custos", dados.custos);
   await inserir("venda_pagamentos", dados.pagamentos);
   await inserir("caixa_movimentos", dados.movimentos);
+  await inserir("recebimentos", dados.recebimentos);
   const { error } = await admin.from("contadores").upsert([
     { loja_id: lojaId, chave: "venda", valor: dados.numVenda },
     { loja_id: lojaId, chave: "caixa", valor: dados.numCaixa },
+    { loja_id: lojaId, chave: "recebimento", valor: dados.numRecebimento },
   ]);
   if (error) throw error;
 }
@@ -676,10 +709,17 @@ async function completarHoje(dono, ids, lojaId, segmento) {
   if (desde < 0) return { loja: cfg.nome, fechados, vendas: 0, caixas: 0, total: 0, conferidos: 0, nota: "já estava em dia" };
 
   const loja = await carregarLoja(lojaId, segmento);
+  const [{ data: ultRec }, { data: contas, error: e3 }] = await Promise.all([
+    admin.from("recebimentos").select("numero").eq("loja_id", lojaId).order("numero", { ascending: false }).limit(1).maybeSingle(),
+    dono.rpc("listar_clientes", { p_loja: lojaId, p_situacao: "todos", p_limite: 200, p_pagina: 0 }),
+  ]);
+  if (e3) throw e3;
   const dados = gerarLoja(loja, ids, {
     desde,
     numVenda: ultVenda?.numero ?? 0,
     numCaixa: ultCaixa?.numero ?? 0,
+    numRecebimento: ultRec?.numero ?? 0,
+    deve: contas.linhas.map((c) => [c.id, Number(c.saldo)]),
     fundo: ultFechado ? (ultFechado.deixado_centavos ?? ultFechado.contado_centavos) : cfg.fundo,
   });
   await gravar(lojaId, dados);

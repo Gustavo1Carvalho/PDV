@@ -17,14 +17,18 @@ export function PaymentMethods({
   value,
   onChange,
   disabled = [],
+  ocultar = [],
 }: {
   value: FormaPagamento | null;
   onChange: (v: FormaPagamento) => void;
   disabled?: FormaPagamento[];
+  /** formas que nem aparecem (ex.: recebimento de fiado não aceita "a prazo") */
+  ocultar?: FormaPagamento[];
 }) {
+  const formas = FORMAS_PAGAMENTO.filter((f) => !ocultar.includes(f.value));
   return (
-    <div role="radiogroup" aria-label="Forma de pagamento" className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-      {FORMAS_PAGAMENTO.map(({ value: v, label, Icon }) => {
+    <div role="radiogroup" aria-label="Forma de pagamento" className={cn("grid gap-2", formas.length === 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3 sm:grid-cols-5")}>
+      {formas.map(({ value: v, label, Icon }) => {
         const ativo = value === v;
         const off = disabled.includes(v);
         return (

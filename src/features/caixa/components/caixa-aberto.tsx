@@ -12,7 +12,7 @@ import { Money } from "@/components/shared/money";
 import { formatDiaHora, formatHora } from "@/lib/format";
 import { ESTADO_INICIAL } from "@/lib/forms";
 import { formatBRL } from "@/lib/money";
-import { FORMA_NOME, FORMAS, MOVIMENTO_NOME, valorMovimento, type ResumoCaixa, type TipoMovimento } from "@/lib/pagamentos";
+import { FORMA_NOME, FORMAS, MOVIMENTO_NOME, recebidoNaForma, valorMovimento, type ResumoCaixa, type TipoMovimento } from "@/lib/pagamentos";
 import { formatQuantidade } from "@/lib/quantity";
 import { concluirFechamento, fecharCaixa, movimentarCaixa, type EstadoFechamento } from "../actions";
 import { Diferenca } from "./diferenca";
@@ -73,11 +73,24 @@ export function CaixaAberto({
         <Bloco titulo="Por forma de pagamento" descricao="Confira com a maquininha e com o Pix recebido.">
           <ul className="flex flex-col divide-y text-sm">
             {FORMAS.map((f) => (
-              <li key={f} className="flex justify-between py-2.5">
+              <li key={f} className="flex justify-between gap-3 py-2.5">
                 <span>{FORMA_NOME[f]}</span>
-                <span className="num font-medium">{formatBRL(resumo.por_forma[f] ?? 0)}</span>
+                <span className="flex flex-col items-end">
+                  <span className="num font-medium">{formatBRL(resumo.por_forma[f] ?? 0)}</span>
+                  {recebidoNaForma(resumo, f) > 0 && (
+                    <span className="num text-xs text-muted-foreground">+ {formatBRL(recebidoNaForma(resumo, f))} de fiado recebido</span>
+                  )}
+                </span>
               </li>
             ))}
+            {!!resumo.recebimentos?.quantidade && (
+              <li className="flex justify-between gap-3 py-2.5 text-muted-foreground">
+                <span>
+                  Fiado recebido · {resumo.recebimentos.quantidade} {resumo.recebimentos.quantidade === 1 ? "pagamento" : "pagamentos"} (não é venda)
+                </span>
+                <span className="num">{formatBRL(resumo.recebimentos.total)}</span>
+              </li>
+            )}
           </ul>
         </Bloco>
 
@@ -275,9 +288,12 @@ function FecharDialog({
             <FormAlert>{estado.erro}</FormAlert>
             <ul className="flex flex-col divide-y rounded-lg border px-3 text-sm">
               {FORMAS.filter((f) => f !== "dinheiro").map((f) => (
-                <li key={f} className="flex justify-between py-2">
-                  <span className="text-muted-foreground">{FORMA_NOME[f]} (conferir)</span>
-                  <span className="num">{formatBRL(resumo.por_forma[f] ?? 0)}</span>
+                <li key={f} className="flex justify-between gap-3 py-2">
+                  <span className="text-muted-foreground">
+                    {FORMA_NOME[f]} (conferir)
+                    {recebidoNaForma(resumo, f) > 0 && <span className="block text-xs">inclui {formatBRL(recebidoNaForma(resumo, f))} de fiado recebido</span>}
+                  </span>
+                  <span className="num">{formatBRL((resumo.por_forma[f] ?? 0) + recebidoNaForma(resumo, f))}</span>
                 </li>
               ))}
               <li className="flex justify-between py-2 font-medium">
@@ -323,6 +339,9 @@ export function ResultadoFechamento({ resumo, rotuloFuncionario }: { resumo: Res
       <ul className="flex flex-col divide-y rounded-lg border px-3">
         <li className="flex justify-between py-2"><span>Fundo de troco</span><Money value={resumo.fundo} /></li>
         <li className="flex justify-between py-2"><span>Vendas em dinheiro</span><Money value={resumo.por_forma.dinheiro ?? 0} flow /></li>
+        {recebidoNaForma(resumo, "dinheiro") > 0 && (
+          <li className="flex justify-between py-2"><span>Fiado recebido em dinheiro</span><Money value={recebidoNaForma(resumo, "dinheiro")} flow /></li>
+        )}
         <li className="flex justify-between py-2"><span>Suprimentos</span><Money value={resumo.suprimentos} flow /></li>
         <li className="flex justify-between py-2"><span>Sangrias</span><Money value={-resumo.sangrias} flow /></li>
         {!!resumo.devolucoes && (
@@ -346,9 +365,12 @@ export function ResultadoFechamento({ resumo, rotuloFuncionario }: { resumo: Res
       </ul>
       <ul className="flex flex-col divide-y rounded-lg border px-3">
         {FORMAS.filter((f) => f !== "dinheiro").map((f) => (
-          <li key={f} className="flex justify-between py-2">
+          <li key={f} className="flex justify-between gap-3 py-2">
             <span className="text-muted-foreground">{FORMA_NOME[f]}</span>
-            <span className="num">{formatBRL(resumo.por_forma[f] ?? 0)}</span>
+            <span className="flex flex-col items-end">
+              <span className="num">{formatBRL(resumo.por_forma[f] ?? 0)}</span>
+              {recebidoNaForma(resumo, f) > 0 && <span className="num text-xs text-muted-foreground">+ {formatBRL(recebidoNaForma(resumo, f))} de fiado</span>}
+            </span>
           </li>
         ))}
         <li className="flex justify-between py-2 font-medium">

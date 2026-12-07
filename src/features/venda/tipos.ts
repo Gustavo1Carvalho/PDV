@@ -49,4 +49,16 @@ export type ConfigVenda = {
   balanca: ConfigBalanca;
 };
 
-export type ClienteResumo = { id: string; nome: string; telefone: string | null; endereco: string | null };
+export type ClienteResumo = {
+  id: string;
+  nome: string;
+  telefone: string | null;
+  endereco: string | null;
+  /** quanto deve agora (centavos; negativo = crédito) */
+  saldo: number;
+  /** limite para compras a prazo (centavos); null = sem limite */
+  limite: number | null;
+};
+
+/** Crédito do cliente na hora de pagar a prazo. */
+export type CreditoCliente = { saldo: number; limite: number | null };

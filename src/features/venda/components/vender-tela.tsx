@@ -202,6 +202,7 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
         setFalhaRede(false);
         setCupom({ dados: r.cupom, troco: r.troco });
         if (r.repetida) toast.info("Esta venda já estava registrada", { description: "A conexão caiu antes da confirmação. Nada foi duplicado." });
+        if (r.avisoCredito) toast.warning("Venda acima do limite de crédito", { description: r.avisoCredito, duration: 10_000 });
         for (const a of r.avisos) toast.warning(`Estoque negativo: ${a.produto}`, { description: `Saldo agora: ${a.estoque}` });
       } catch {
         // Sem resposta do servidor: o carrinho e a chave continuam guardados.
@@ -408,7 +409,8 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
       <PagamentoDialog
         aberto={pagando}
         total={t.total}
-        temCliente={!!venda.cliente}
+        cliente={venda.cliente}
+        gerente={config.papel !== "operador"}
         enviando={enviando}
         erro={erroVenda}
         falhaRede={falhaRede}

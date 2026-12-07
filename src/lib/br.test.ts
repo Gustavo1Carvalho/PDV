@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatarCNPJ, formatarTelefone, validarCNPJ, validarCPF, validarTelefone } from "./br";
+import { formatarCNPJ, formatarDocumento, formatarTelefone, validarCNPJ, validarCPF, validarDocumento, validarTelefone } from "./br";
 
 describe("CNPJ", () => {
   it("aceita CNPJ numérico válido, com ou sem máscara", () => {
@@ -45,5 +45,18 @@ describe("telefone", () => {
     expect(formatarTelefone("119876")).toBe("(11) 9876");
     expect(formatarTelefone("1134567890")).toBe("(11) 3456-7890");
     expect(formatarTelefone("11987654321")).toBe("(11) 98765-4321");
+  });
+});
+
+describe("documento (CPF ou CNPJ)", () => {
+  it("valida e formata conforme o tamanho", () => {
+    expect(validarDocumento("529.982.247-25")).toBe(true);
+    expect(validarDocumento("529.982.247-24")).toBe(false);
+    expect(validarDocumento("11.222.333/0001-81")).toBe(true);
+    expect(validarDocumento("12.ABC.345/01DE-35")).toBe(true);
+    expect(formatarDocumento("52998224725")).toBe("529.982.247-25");
+    expect(formatarDocumento("5299822")).toBe("529.982.2");
+    expect(formatarDocumento("11222333000181")).toBe("11.222.333/0001-81");
+    expect(formatarDocumento("12abc34501de35")).toBe("12.ABC.345/01DE-35");
   });
 });

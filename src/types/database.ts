@@ -334,6 +334,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"recebimentos": {
+                  Row: {
+                    "caixa_id": string,"chave_idempotencia": string,"cliente_id": string,"created_at": string,"criado_por": string,"estornado_em": string | null,"estornado_por": string | null,"forma": Database["public"]['Enums']["forma_pagamento"],"id": string,"loja_id": string,"motivo_estorno": string | null,"numero": number,"observacao": string | null,"recebido_centavos": number,"troco_centavos": number,"valor_centavos": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "caixa_id": string,"chave_idempotencia": string,"cliente_id": string,"created_at"?: string,"criado_por": string,"estornado_em"?: string | null,"estornado_por"?: string | null,"forma": Database["public"]['Enums']["forma_pagamento"],"id"?: string,"loja_id": string,"motivo_estorno"?: string | null,"numero": number,"observacao"?: string | null,"recebido_centavos": number,"troco_centavos"?: number,"valor_centavos": number
+                  }
+                  Update: {
+                    "caixa_id"?: string,"chave_idempotencia"?: string,"cliente_id"?: string,"created_at"?: string,"criado_por"?: string,"estornado_em"?: string | null,"estornado_por"?: string | null,"forma"?: Database["public"]['Enums']["forma_pagamento"],"id"?: string,"loja_id"?: string,"motivo_estorno"?: string | null,"numero"?: number,"observacao"?: string | null,"recebido_centavos"?: number,"troco_centavos"?: number,"valor_centavos"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "recebimentos_loja_id_caixa_id_fkey"
+      columns: ["loja_id","caixa_id"]
+isOneToOne: false
+      referencedRelation: "caixas"
+      referencedColumns: ["loja_id","id"]
+    },{
+      foreignKeyName: "recebimentos_loja_id_cliente_id_fkey"
+      columns: ["loja_id","cliente_id"]
+isOneToOne: false
+      referencedRelation: "clientes"
+      referencedColumns: ["loja_id","id"]
+    },{
+      foreignKeyName: "recebimentos_loja_id_fkey"
+      columns: ["loja_id"]
+isOneToOne: false
+      referencedRelation: "lojas"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"saas_admins": {
                   Row: {
                     "created_at": string,"user_id": string
@@ -499,6 +531,9 @@ isOneToOne: false
             "_acrescentar_codigo":
 { Args: { "p_codigo": string,"p_produto": Omit<Database["public"]['Tables']["produtos"]['Row'], Database["public"]['Tables']["produtos"]['ComputedFields']> }; Returns: boolean
                            },
+"_brl":
+{ Args: { "p": number }; Returns: string
+                           },
 "_caixa_autorizado":
 { Args: { "p_caixa": string }; Returns: {
               "aberto_em": string,
@@ -523,6 +558,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"_documento_valido":
+{ Args: { "p": string }; Returns: boolean
+                           },
 "_exigir_gerente":
 { Args: { "p_loja": string,"p_msg": string }; Returns: undefined
                            },
@@ -586,6 +624,9 @@ isOneToOne: false
 "_resumo_caixa":
 { Args: { "p_caixa": string }; Returns: Json
                            },
+"_saldo_cliente":
+{ Args: { "p_cliente": string }; Returns: number
+                           },
 "_tanque_estoque":
 { Args: { "p_tanque": string }; Returns: {
               "capacidade_litros": number,
@@ -615,6 +656,9 @@ isOneToOne: false
 "contar_estoque":
 { Args: { "p_motivo"?: string,"p_produto": string,"p_quantidade": number }; Returns: Json
                            },
+"credito_cliente":
+{ Args: { "p_cliente": string }; Returns: Json
+                           },
 "criar_loja":
 { Args: { "p_cnpj"?: string,"p_nome": string,"p_segmento": Database["public"]['Enums']["segmento"],"p_telefone"?: string }; Returns: string
                            },
@@ -627,6 +671,12 @@ isOneToOne: false
 "entrada_estoque":
 { Args: { "p_custo_total_centavos"?: number,"p_documento"?: string,"p_fornecedor"?: string,"p_produto": string,"p_quantidade": number }; Returns: Json
                            },
+"estornar_recebimento":
+{ Args: { "p_motivo": string,"p_recebimento": string }; Returns: Json
+                           },
+"extrato_cliente":
+{ Args: { "p_cliente": string,"p_limite"?: number }; Returns: Json
+                           },
 "fechar_caixa":
 { Args: { "p_caixa": string,"p_contado_centavos": number,"p_deixado_centavos"?: number,"p_observacao"?: string }; Returns: Json
                            },
@@ -638,6 +688,9 @@ isOneToOne: false
                            },
 "importar_produtos":
 { Args: { "p_linhas": Json,"p_loja": string }; Returns: Json
+                           },
+"listar_clientes":
+{ Args: { "p_busca"?: string,"p_limite"?: number,"p_loja": string,"p_pagina"?: number,"p_situacao"?: string }; Returns: Json
                            },
 "listar_vendas":
 { Args: { "p_ate": string,"p_cliente"?: string,"p_de": string,"p_forma"?: Database["public"]['Enums']["forma_pagamento"],"p_limite"?: number,"p_loja": string,"p_operador"?: string,"p_pagina"?: number,"p_status"?: Database["public"]['Enums']["status_venda"] }; Returns: Json
@@ -660,11 +713,17 @@ isOneToOne: false
 "proximo_numero":
 { Args: { "p_chave": string,"p_loja": string }; Returns: number
                            },
+"receber_cliente":
+{ Args: { "p_recebimento": Json }; Returns: Json
+                           },
 "remover_codigo":
 { Args: { "p_codigo": string }; Returns: undefined
                            },
 "resumo_caixa":
 { Args: { "p_caixa": string }; Returns: Json
+                           },
+"salvar_cliente":
+{ Args: { "p_cliente": Json }; Returns: string
                            },
 "salvar_produto":
 { Args: { "p": Json }; Returns: string

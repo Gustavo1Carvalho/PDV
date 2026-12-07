@@ -66,3 +66,24 @@ export function formatarTelefone(valor: string): string {
   if (t.length <= 10) return `(${t.slice(0, 2)}) ${t.slice(2, 6)}-${t.slice(6)}`;
   return `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slice(7)}`;
 }
+
+export function formatarCPF(valor: string): string {
+  const c = somenteDigitos(valor).slice(0, 11);
+  const partes: [string, number, number][] = [["", 0, 3], [".", 3, 6], [".", 6, 9], ["-", 9, 11]];
+  return partes
+    .filter(([, ini]) => c.length > ini)
+    .map(([sep, ini, fim]) => sep + c.slice(ini, fim))
+    .join("");
+}
+
+/** CPF ou CNPJ (numérico ou alfanumérico), conforme o tamanho. */
+export function validarDocumento(valor: string): boolean {
+  const c = normalizarCNPJ(valor);
+  return c.length === 11 ? validarCPF(c) : validarCNPJ(c);
+}
+
+/** Máscara de CPF até 11 dígitos; com letra ou mais caracteres, de CNPJ. */
+export function formatarDocumento(valor: string): string {
+  const c = normalizarCNPJ(valor);
+  return c.length <= 11 && /^\d*$/.test(c) ? formatarCPF(c) : formatarCNPJ(c);
+}
