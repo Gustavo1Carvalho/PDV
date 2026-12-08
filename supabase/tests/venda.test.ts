@@ -4,7 +4,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
-import { como, comoAdmin, criarBanco, criarUsuario, deveFalhar, type Db } from "./db";
+import { como, comoAdmin, criarBanco, criarLoja, criarUsuario, deveFalhar, type Db } from "./db";
 
 let db: Db;
 // Comércio
@@ -42,10 +42,10 @@ beforeAll(async () => {
   [ana, olivia, gil, pedro, dora, bruno] = await Promise.all(
     ["ana", "olivia", "gil", "pedro", "dora", "bruno"].map((n) => criarUsuario(db, `${n}@exemplo.com`, n)),
   );
-  mercado = await valor<string>(ana, "select public.criar_loja('Mercadinho Bom Preço', 'comercio')");
-  posto = await valor<string>(pedro, "select public.criar_loja('Posto Estrela', 'posto')");
-  distrib = await valor<string>(dora, "select public.criar_loja('Distribuidora Gelada', 'distribuidora')");
-  await valor(bruno, "select public.criar_loja('Loja do Bruno', 'comercio')");
+  mercado = await criarLoja(db, ana, "Mercadinho Bom Preço", "comercio");
+  posto = await criarLoja(db, pedro, "Posto Estrela", "posto");
+  distrib = await criarLoja(db, dora, "Distribuidora Gelada", "distribuidora");
+  await criarLoja(db, bruno, "Loja do Bruno", "comercio");
 
   await comoAdmin(db, (tx) =>
     tx.query("insert into public.membros (loja_id, user_id, papel) values ($1, $2, 'operador'), ($1, $3, 'gerente')", [mercado, olivia, gil]),
@@ -194,10 +194,15 @@ describe("finalizar_venda", () => {
   });
 
   it("loja bloqueada não vende nem abre caixa", async () => {
-    await db.query("update public.lojas set status = 'bloqueada' where id = $1", [mercado]); // como servidor
+    // assinatura bloqueada pelo administrador (como servidor)
+    await db.query(
+      `insert into public.assinaturas (loja_id, plano_id, valor_centavos, dia_vencimento, dono_nome, dono_email, dono_whatsapp, dono_documento, bloqueada)
+       select $1, id, 9990, 10, 'Ana', 'ana@exemplo.com', '11987654321', '52998224725', true from public.planos where nome = 'Completo'`,
+      [mercado],
+    );
     const arroz = await produto(olivia, mercado, "Arroz branco tipo 1 5 kg");
     expect(await deveFalhar(vender(olivia, { loja_id: mercado, itens: [{ produto_id: arroz, quantidade: "1" }], pagamentos: [{ forma: "pix", valor_centavos: 2790 }] }))).toMatch(/Loja bloqueada/);
-    await db.query("update public.lojas set status = 'teste' where id = $1", [mercado]);
+    await db.query("delete from public.assinaturas where loja_id = $1", [mercado]);
   });
 });
 

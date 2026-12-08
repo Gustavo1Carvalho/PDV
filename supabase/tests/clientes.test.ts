@@ -6,7 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { validarCNPJ, validarCPF } from "@/lib/br";
-import { como, comoAdmin, criarBanco, criarUsuario, deveFalhar, type Db } from "./db";
+import { como, comoAdmin, criarBanco, criarLoja, criarUsuario, deveFalhar, type Db } from "./db";
 
 let db: Db;
 let ana: string; // dona
@@ -55,9 +55,9 @@ const listar = (user: string, busca: string | null = null, situacao = "ativos", 
 beforeAll(async () => {
   db = await criarBanco();
   [ana, gil, olivia, carlos, bruno, dora] = await Promise.all(["ana", "gil", "olivia", "carlos", "bruno", "dora"].map((n) => criarUsuario(db, `${n}@exemplo.com`, n)));
-  mercado = await valor<string>(ana, "select public.criar_loja('Mercadinho', 'comercio')");
-  distrib = await valor<string>(dora, "select public.criar_loja('Distribuidora', 'distribuidora')");
-  await valor(bruno, "select public.criar_loja('Loja do Bruno', 'comercio')");
+  mercado = await criarLoja(db, ana, "Mercadinho", "comercio");
+  distrib = await criarLoja(db, dora, "Distribuidora", "distribuidora");
+  await criarLoja(db, bruno, "Loja do Bruno", "comercio");
   await comoAdmin(db, (tx) =>
     tx.query("insert into public.membros (loja_id, user_id, papel) values ($1, $2, 'gerente'), ($1, $3, 'operador'), ($1, $4, 'operador')", [mercado, gil, olivia, carlos]),
   );

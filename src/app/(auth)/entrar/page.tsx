@@ -13,9 +13,9 @@ export default function EntrarPage() {
         titulo="Entrar no Balcão"
         subtitulo={
           <>
-            Ainda não tem conta?{" "}
+            Ainda não usa o Balcão PDV?{" "}
             <Link href="/cadastrar" className="font-medium text-foreground underline underline-offset-4">
-              Teste grátis por 14 dias
+              Fale com a gente
             </Link>
           </>
         }

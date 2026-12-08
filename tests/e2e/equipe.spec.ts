@@ -30,7 +30,7 @@ test("equipe: configurações, convite pelo link, papel e desativação", async 
   const dona = createClient(url!, publica!, { auth: { persistSession: false } });
   await dona.auth.signInWithPassword({ email: donaEmail, password: senha });
   const nomeLoja = `Mercadinho Equipe ${info.project.name}`;
-  const { data: lojaId } = await dona.rpc("criar_loja", { p_nome: nomeLoja, p_segmento: "comercio" });
+  const { data: lojaId } = await admin.rpc("_criar_loja", { p_dono: d.user!.id, p_nome: nomeLoja, p_segmento: "comercio" });
   const ctxJoana = await browser.newContext();
 
   try {
@@ -107,13 +107,12 @@ test("equipe: configurações, convite pelo link, papel e desativação", async 
     const { data: m2 } = await admin.from("membros").select("papel, ativo").eq("loja_id", lojaId!).eq("user_id", j.user!.id).single();
     expect(m2).toEqual({ papel: "gerente", ativo: false });
 
-    // ── Joana, desativada e sem outra loja: explicação antes de "criar loja" ──
+    // ── Joana, desativada e sem outra loja: explicação clara (sem "criar loja": só o Balcão PDV cria) ──
     await pj.goto("/painel");
     await expect(pj.getByRole("heading", { name: `Seu acesso à ${nomeLoja} foi desativado.` })).toBeVisible({ timeout: 20_000 });
     await expect(pj.getByText("Fale com o responsável da loja.")).toBeVisible();
     await expect(pj.getByRole("main").getByRole("button", { name: "Sair" })).toBeVisible();
-    await pj.getByRole("link", { name: "Quero criar minha própria loja" }).click();
-    await expect(pj.getByRole("heading", { name: "Boas-vindas, Joana! Vamos montar sua loja." })).toBeVisible({ timeout: 20_000 });
+    await expect(pj.getByRole("link", { name: /criar minha própria loja/ })).toHaveCount(0);
 
     // ── Nomes só para a tela de venda: sem a função "Operador" ───────────
     await expect(page.getByRole("heading", { name: "Nomes para a tela de venda (sem acesso ao sistema)" })).toBeVisible();

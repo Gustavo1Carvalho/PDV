@@ -38,15 +38,23 @@ async function Convite({ params }: Pick<PageProps<"/convite/[token]">, "params">
   }
 
   const papel = NOME_PAPEL[convite.papel].toLowerCase();
+  const dono = convite.papel === "dono";
   return (
     <>
       <TituloAuth
-        titulo={`Entrar na equipe da ${convite.loja}`}
+        titulo={dono ? `Sua loja ${convite.loja} no Balcão PDV` : `Entrar na equipe da ${convite.loja}`}
         subtitulo={
-          <>
-            {convite.convidadoPor} convidou você{convite.nome ? `, ${convite.nome.split(" ")[0]},` : ""} como <strong className="font-medium text-foreground">{papel}</strong>.{" "}
-            {RESUMO_PAPEL[convite.papel]} O link vale até {formatData(convite.expiraEm)}.
-          </>
+          dono ? (
+            <>
+              {convite.nome ? `Olá, ${convite.nome.split(" ")[0]}! ` : ""}Crie seu acesso para entrar como <strong className="font-medium text-foreground">dono</strong>. O link vale até{" "}
+              {formatData(convite.expiraEm)} e funciona uma vez só.
+            </>
+          ) : (
+            <>
+              {convite.convidadoPor} convidou você{convite.nome ? `, ${convite.nome.split(" ")[0]},` : ""} como <strong className="font-medium text-foreground">{papel}</strong>
+              .{" "}{RESUMO_PAPEL[convite.papel]} O link vale até {formatData(convite.expiraEm)}.
+            </>
+          )
         }
       />
       {usuario ? (

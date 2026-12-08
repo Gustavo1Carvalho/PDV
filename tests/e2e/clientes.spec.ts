@@ -36,7 +36,7 @@ test("clientes: cadastro, fiado, recebimento com troco, estorno, caixa e painel"
   expect(error).toBeNull();
   const dona = createClient(url!, publica!, { auth: { persistSession: false } });
   await dona.auth.signInWithPassword({ email, password: senha });
-  const { data: lojaId } = await dona.rpc("criar_loja", { p_nome: "Mercadinho Clientes E2E", p_segmento: "comercio" });
+  const { data: lojaId } = await admin.rpc("_criar_loja", { p_dono: criado.user!.id, p_nome: "Mercadinho Clientes E2E", p_segmento: "comercio" });
 
   try {
     // Preparação pela API, como a dona: caixa aberto (R$ 100), cliente com limite e uma compra a prazo de R$ 55,80.
@@ -146,7 +146,7 @@ test("venda a prazo acima do limite: operador é barrado na tela, com explicaç�
   const { data: o } = await admin.auth.admin.createUser({ email: opEmail, password: senha, email_confirm: true, user_metadata: { nome: "Operador Limite" } });
   const dona = createClient(url!, publica!, { auth: { persistSession: false } });
   await dona.auth.signInWithPassword({ email: `e2e-lim-dona-${stamp}@balcao.test`, password: senha });
-  const { data: lojaId } = await dona.rpc("criar_loja", { p_nome: "Mercadinho Limite E2E", p_segmento: "comercio" });
+  const { data: lojaId } = await admin.rpc("_criar_loja", { p_dono: d.user!.id, p_nome: "Mercadinho Limite E2E", p_segmento: "comercio" });
 
   try {
     await admin.from("membros").insert({ loja_id: lojaId!, user_id: o.user!.id, papel: "operador" });

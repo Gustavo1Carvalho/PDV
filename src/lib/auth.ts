@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { nomeProprio } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Enums, Tables } from "@/types/database";
@@ -40,8 +40,8 @@ export async function exigirUsuario(): Promise<Usuario> {
 
 // Atenção: nada de Date.now() aqui. Com Cache Components o Next pré-renderiza
 // o "App Shell" com a sessão e recusa valores instáveis como o relógio.
-// Contas com data/hora (ex.: dias de teste) são feitas no navegador.
-export type LojaDoUsuario = Pick<Tables<"lojas">, "id" | "nome" | "segmento" | "status" | "teste_ate"> & {
+// A situação da assinatura (dias para vencer etc.) é calculada no banco.
+export type LojaDoUsuario = Pick<Tables<"lojas">, "id" | "nome" | "segmento"> & {
   papel: Papel;
 };
 
@@ -60,7 +60,7 @@ export const getContexto = cache(async (): Promise<Contexto> => {
   const [membros, perfil, cookieStore] = await Promise.all([
     supabase
       .from("membros")
-      .select("papel, lojas(id, nome, segmento, status, teste_ate)")
+      .select("papel, lojas(id, nome, segmento)")
       .eq("user_id", usuario.id)
       .eq("ativo", true),
     supabase.from("perfis").select("nome").eq("id", usuario.id).maybeSingle(),
@@ -83,7 +83,23 @@ export const getContexto = cache(async (): Promise<Contexto> => {
   };
 });
 
-/** Exige uma loja ativa; quem ainda não tem vai para a criação da loja. */
+/** É administrador do Balcão PDV (painel do administrador)? */
+export const ehAdminSaas = cache(async (): Promise<boolean> => {
+  const usuario = await getUsuario();
+  if (!usuario) return false;
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("eh_saas_admin");
+  return data === true;
+});
+
+/** Exige ser administrador do Balcão PDV; os outros não veem nem que a página existe. */
+export async function exigirAdminSaas(): Promise<Usuario> {
+  const usuario = await exigirUsuario();
+  if (!(await ehAdminSaas())) notFound();
+  return usuario;
+}
+
+/** Exige uma loja ativa; quem ainda não tem vê a tela "sem loja" (/onboarding). */
 export async function exigirLoja(): Promise<Contexto & { loja: LojaDoUsuario }> {
   const ctx = await getContexto();
   if (!ctx.loja) redirect("/onboarding");

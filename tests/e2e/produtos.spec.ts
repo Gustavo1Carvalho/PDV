@@ -23,7 +23,7 @@ async function prepararLoja(segmento: "comercio" | "distribuidora", projeto: str
   expect(error).toBeNull();
   const dona = createClient(url!, publica!, { auth: { persistSession: false } });
   await dona.auth.signInWithPassword({ email, password: senha });
-  const { data: lojaId } = await dona.rpc("criar_loja", { p_nome: `Loja E2E ${segmento}`, p_segmento: segmento });
+  const { data: lojaId } = await admin.rpc("_criar_loja", { p_dono: criado.user!.id, p_nome: `Loja E2E ${segmento}`, p_segmento: segmento });
   return {
     admin,
     email,

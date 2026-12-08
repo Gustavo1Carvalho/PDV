@@ -4,7 +4,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
-import { como, comoAdmin, criarBanco, criarUsuario, deveFalhar, type Db } from "./db";
+import { como, comoAdmin, criarBanco, criarLoja, criarUsuario, deveFalhar, type Db } from "./db";
 
 let db: Db;
 let ana: string; // dona do mercado
@@ -38,9 +38,9 @@ function ean13(doze: string) {
 beforeAll(async () => {
   db = await criarBanco();
   [ana, gil, olivia, pedro, bruno] = await Promise.all(["ana", "gil", "olivia", "pedro", "bruno"].map((n) => criarUsuario(db, `${n}@exemplo.com`, n)));
-  mercado = await valor<string>(ana, "select public.criar_loja('Mercadinho', 'comercio')");
-  posto = await valor<string>(pedro, "select public.criar_loja('Posto', 'posto')");
-  await valor(bruno, "select public.criar_loja('Loja do Bruno', 'comercio')");
+  mercado = await criarLoja(db, ana, "Mercadinho", "comercio");
+  posto = await criarLoja(db, pedro, "Posto", "posto");
+  await criarLoja(db, bruno, "Loja do Bruno", "comercio");
   await comoAdmin(db, (tx) =>
     tx.query("insert into public.membros (loja_id, user_id, papel) values ($1, $2, 'gerente'), ($1, $3, 'operador')", [mercado, gil, olivia]),
   );

@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import { AppShell, type ShellDados } from "@/components/layout/app-shell";
 import { Skeleton } from "@/components/ui/skeleton";
-import { exigirLoja } from "@/lib/auth";
+import { FaixaAssinatura, TelaBloqueio } from "@/features/assinatura/components/aviso";
+import { getSituacao } from "@/features/assinatura/queries";
+import { ehAdminSaas, exigirLoja, temPapel } from "@/lib/auth";
 import { SEGMENTO_INFO } from "@/lib/segmentos";
 
 /**
@@ -18,18 +20,28 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 
 async function ShellComDados({ children }: { children: React.ReactNode }) {
   const { loja, lojas, nome, usuario } = await exigirLoja();
+  const [situacao, admin] = await Promise.all([getSituacao(loja.id), ehAdminSaas()]);
+  const podeVerAssinatura = temPapel(loja.papel, "gerente");
 
   const dados: ShellDados = {
     loja: {
       id: loja.id,
       nome: loja.nome,
       segmentoNome: SEGMENTO_INFO[loja.segmento].nome,
-      testeAte: loja.status === "teste" ? loja.teste_ate : null,
     },
     lojas: lojas.map((l) => ({ id: l.id, nome: l.nome, segmentoNome: SEGMENTO_INFO[l.segmento].nome })),
     usuario: { nome, email: usuario.email, papel: loja.papel },
+    admin,
   };
-  return <AppShell dados={dados}>{children}</AppShell>;
+  return (
+    <AppShell
+      dados={dados}
+      faixa={<FaixaAssinatura situacao={situacao} podeVerAssinatura={podeVerAssinatura} />}
+      bloqueio={situacao.operante ? null : <TelaBloqueio situacao={situacao} podeVerAssinatura={podeVerAssinatura} loja={loja.nome} />}
+    >
+      {children}
+    </AppShell>
+  );
 }
 
 function ShellCarregando() {

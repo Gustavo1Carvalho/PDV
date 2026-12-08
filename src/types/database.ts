@@ -10,7 +10,65 @@ export type Database = {
   }
   "public": {
           Tables: {
-            "bicos": {
+            "assinatura_historico": {
+                  Row: {
+                    "acao": string,"created_at": string,"detalhes": NonNullable<Json>,"feito_por": string | null,"id": number,"loja_id": string | null,"observacao": string | null,"plano_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "acao": string,"created_at"?: string,"detalhes"?: NonNullable<Json>,"feito_por"?: string | null,"id"?: never,"loja_id"?: string | null,"observacao"?: string | null,"plano_id"?: string | null
+                  }
+                  Update: {
+                    "acao"?: string,"created_at"?: string,"detalhes"?: NonNullable<Json>,"feito_por"?: string | null,"id"?: never,"loja_id"?: string | null,"observacao"?: string | null,"plano_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "assinatura_historico_loja_id_fkey"
+      columns: ["loja_id"]
+isOneToOne: false
+      referencedRelation: "lojas"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assinatura_historico_plano_id_fkey"
+      columns: ["plano_id"]
+isOneToOne: false
+      referencedRelation: "planos"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"assinaturas": {
+                  Row: {
+                    "bloqueada": boolean,"ciclo": Database["public"]['Enums']["ciclo_cobranca"],"ciclo_proximo": Database["public"]['Enums']["ciclo_cobranca"] | null,"cortesia_ate": string | null,"created_at": string,"desconto_centavos": number,"desconto_meses": number | null,"dia_vencimento": number,"dono_documento": string,"dono_email": string,"dono_nome": string,"dono_whatsapp": string,"liberada": boolean,"liberada_ate": string | null,"loja_id": string,"plano_id": string,"plano_proximo_id": string | null,"updated_at": string,"valor_centavos": number,"valor_personalizado": boolean,"valor_proximo_centavos": number | null,"valor_proximo_personalizado": boolean | null,"_mensal_equivalente": number | null,"_proxima_prevista": Json | null,"_proximo_vencimento": string | null
+                  }
+                  ComputedFields: "_mensal_equivalente" | "_proxima_prevista" | "_proximo_vencimento"
+                  Insert: {
+                    "bloqueada"?: boolean,"ciclo"?: Database["public"]['Enums']["ciclo_cobranca"],"ciclo_proximo"?: Database["public"]['Enums']["ciclo_cobranca"] | null,"cortesia_ate"?: string | null,"created_at"?: string,"desconto_centavos"?: number,"desconto_meses"?: number | null,"dia_vencimento": number,"dono_documento": string,"dono_email": string,"dono_nome": string,"dono_whatsapp": string,"liberada"?: boolean,"liberada_ate"?: string | null,"loja_id": string,"plano_id": string,"plano_proximo_id"?: string | null,"updated_at"?: string,"valor_centavos": number,"valor_personalizado"?: boolean,"valor_proximo_centavos"?: number | null,"valor_proximo_personalizado"?: boolean | null
+                  }
+                  Update: {
+                    "bloqueada"?: boolean,"ciclo"?: Database["public"]['Enums']["ciclo_cobranca"],"ciclo_proximo"?: Database["public"]['Enums']["ciclo_cobranca"] | null,"cortesia_ate"?: string | null,"created_at"?: string,"desconto_centavos"?: number,"desconto_meses"?: number | null,"dia_vencimento"?: number,"dono_documento"?: string,"dono_email"?: string,"dono_nome"?: string,"dono_whatsapp"?: string,"liberada"?: boolean,"liberada_ate"?: string | null,"loja_id"?: string,"plano_id"?: string,"plano_proximo_id"?: string | null,"updated_at"?: string,"valor_centavos"?: number,"valor_personalizado"?: boolean,"valor_proximo_centavos"?: number | null,"valor_proximo_personalizado"?: boolean | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "assinaturas_loja_id_fkey"
+      columns: ["loja_id"]
+isOneToOne: true
+      referencedRelation: "lojas"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assinaturas_plano_id_fkey"
+      columns: ["plano_id"]
+isOneToOne: false
+      referencedRelation: "planos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assinaturas_plano_proximo_id_fkey"
+      columns: ["plano_proximo_id"]
+isOneToOne: false
+      referencedRelation: "planos"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"bicos": {
                   Row: {
                     "ativo": boolean,"id": string,"loja_id": string,"numero": number,"tanque_id": string
                   }
@@ -216,14 +274,14 @@ isOneToOne: false
                   ]
                 },"lojas": {
                   Row: {
-                    "balanca_digitos_codigo": number,"balanca_digitos_valor": number,"balanca_prefixo": string,"balanca_tipo": string,"cnpj": string | null,"created_at": string,"criada_por": string | null,"desconto_max_operador": number,"id": string,"nome": string,"segmento": Database["public"]['Enums']["segmento"],"status": Database["public"]['Enums']["status_assinatura"],"telefone": string | null,"teste_ate": string,"updated_at": string,"venda_sem_estoque": Database["public"]['Enums']["politica_estoque"]
+                    "balanca_digitos_codigo": number,"balanca_digitos_valor": number,"balanca_prefixo": string,"balanca_tipo": string,"cnpj": string | null,"created_at": string,"criada_por": string | null,"demo": boolean,"desconto_max_operador": number,"id": string,"nome": string,"segmento": Database["public"]['Enums']["segmento"],"telefone": string | null,"updated_at": string,"venda_sem_estoque": Database["public"]['Enums']["politica_estoque"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "balanca_digitos_codigo"?: number,"balanca_digitos_valor"?: number,"balanca_prefixo"?: string,"balanca_tipo"?: string,"cnpj"?: string | null,"created_at"?: string,"criada_por"?: string | null,"desconto_max_operador"?: number,"id"?: string,"nome": string,"segmento": Database["public"]['Enums']["segmento"],"status"?: Database["public"]['Enums']["status_assinatura"],"telefone"?: string | null,"teste_ate"?: string,"updated_at"?: string,"venda_sem_estoque"?: Database["public"]['Enums']["politica_estoque"]
+                    "balanca_digitos_codigo"?: number,"balanca_digitos_valor"?: number,"balanca_prefixo"?: string,"balanca_tipo"?: string,"cnpj"?: string | null,"created_at"?: string,"criada_por"?: string | null,"demo"?: boolean,"desconto_max_operador"?: number,"id"?: string,"nome": string,"segmento": Database["public"]['Enums']["segmento"],"telefone"?: string | null,"updated_at"?: string,"venda_sem_estoque"?: Database["public"]['Enums']["politica_estoque"]
                   }
                   Update: {
-                    "balanca_digitos_codigo"?: number,"balanca_digitos_valor"?: number,"balanca_prefixo"?: string,"balanca_tipo"?: string,"cnpj"?: string | null,"created_at"?: string,"criada_por"?: string | null,"desconto_max_operador"?: number,"id"?: string,"nome"?: string,"segmento"?: Database["public"]['Enums']["segmento"],"status"?: Database["public"]['Enums']["status_assinatura"],"telefone"?: string | null,"teste_ate"?: string,"updated_at"?: string,"venda_sem_estoque"?: Database["public"]['Enums']["politica_estoque"]
+                    "balanca_digitos_codigo"?: number,"balanca_digitos_valor"?: number,"balanca_prefixo"?: string,"balanca_tipo"?: string,"cnpj"?: string | null,"created_at"?: string,"criada_por"?: string | null,"demo"?: boolean,"desconto_max_operador"?: number,"id"?: string,"nome"?: string,"segmento"?: Database["public"]['Enums']["segmento"],"telefone"?: string | null,"updated_at"?: string,"venda_sem_estoque"?: Database["public"]['Enums']["politica_estoque"]
                   }
                   Relationships: [
                     
@@ -248,6 +306,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"mensalidades": {
+                  Row: {
+                    "asaas_id": string | null,"ciclo": Database["public"]['Enums']["ciclo_cobranca"],"comprovante_url": string | null,"created_at": string,"desconto_centavos": number,"forma_pagamento": string | null,"id": string,"link_pagamento": string | null,"loja_id": string,"observacao": string | null,"paga_em": string | null,"plano_nome": string,"registrada_por": string | null,"status": Database["public"]['Enums']["status_mensalidade"],"valor_bruto_centavos": number,"valor_centavos": number,"vencimento": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "asaas_id"?: string | null,"ciclo": Database["public"]['Enums']["ciclo_cobranca"],"comprovante_url"?: string | null,"created_at"?: string,"desconto_centavos"?: number,"forma_pagamento"?: string | null,"id"?: string,"link_pagamento"?: string | null,"loja_id": string,"observacao"?: string | null,"paga_em"?: string | null,"plano_nome": string,"registrada_por"?: string | null,"status"?: Database["public"]['Enums']["status_mensalidade"],"valor_bruto_centavos": number,"valor_centavos": number,"vencimento": string
+                  }
+                  Update: {
+                    "asaas_id"?: string | null,"ciclo"?: Database["public"]['Enums']["ciclo_cobranca"],"comprovante_url"?: string | null,"created_at"?: string,"desconto_centavos"?: number,"forma_pagamento"?: string | null,"id"?: string,"link_pagamento"?: string | null,"loja_id"?: string,"observacao"?: string | null,"paga_em"?: string | null,"plano_nome"?: string,"registrada_por"?: string | null,"status"?: Database["public"]['Enums']["status_mensalidade"],"valor_bruto_centavos"?: number,"valor_centavos"?: number,"vencimento"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "mensalidades_loja_id_fkey"
+      columns: ["loja_id"]
+isOneToOne: false
+      referencedRelation: "lojas"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"perfis": {
                   Row: {
                     "created_at": string,"id": string,"nome": string,"updated_at": string
@@ -258,6 +336,20 @@ isOneToOne: false
                   }
                   Update: {
                     "created_at"?: string,"id"?: string,"nome"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"planos": {
+                  Row: {
+                    "ativo": boolean,"created_at": string,"descricao": string | null,"id": string,"max_caixas": number | null,"max_usuarios": number | null,"nome": string,"ordem": number,"segmentos": (Database["public"]['Enums']["segmento"])[],"updated_at": string,"valor_anual_centavos": number | null,"valor_mensal_centavos": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ativo"?: boolean,"created_at"?: string,"descricao"?: string | null,"id"?: string,"max_caixas"?: number | null,"max_usuarios"?: number | null,"nome": string,"ordem"?: number,"segmentos"?: (Database["public"]['Enums']["segmento"])[],"updated_at"?: string,"valor_anual_centavos"?: number | null,"valor_mensal_centavos": number
+                  }
+                  Update: {
+                    "ativo"?: boolean,"created_at"?: string,"descricao"?: string | null,"id"?: string,"max_caixas"?: number | null,"max_usuarios"?: number | null,"nome"?: string,"ordem"?: number,"segmentos"?: (Database["public"]['Enums']["segmento"])[],"updated_at"?: string,"valor_anual_centavos"?: number | null,"valor_mensal_centavos"?: number
                   }
                   Relationships: [
                     
@@ -376,6 +468,20 @@ isOneToOne: false
                   }
                   Update: {
                     "created_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"saas_config": {
+                  Row: {
+                    "antecedencia_dias": number,"aviso_dias": number,"carencia_dias": number,"id": boolean,"updated_at": string,"updated_by": string | null,"whatsapp_comercial": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "antecedencia_dias"?: number,"aviso_dias"?: number,"carencia_dias"?: number,"id"?: boolean,"updated_at"?: string,"updated_by"?: string | null,"whatsapp_comercial"?: string | null
+                  }
+                  Update: {
+                    "antecedencia_dias"?: number,"aviso_dias"?: number,"carencia_dias"?: number,"id"?: boolean,"updated_at"?: string,"updated_by"?: string | null,"whatsapp_comercial"?: string | null
                   }
                   Relationships: [
                     
@@ -558,6 +664,15 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"_convite_dono":
+{ Args: { "p_loja": string,"p_nome": string,"p_telefone": string }; Returns: Json
+                           },
+"_criar_loja":
+{ Args: { "p_cnpj"?: string,"p_dono": string,"p_nome": string,"p_segmento": Database["public"]['Enums']["segmento"],"p_telefone"?: string }; Returns: string
+                           },
+"_dia_do_mes":
+{ Args: { "p_data": string,"p_dia": number }; Returns: string
+                           },
 "_documento_valido":
 { Args: { "p": string }; Returns: boolean
                            },
@@ -573,13 +688,12 @@ isOneToOne: false
 "cnpj": string | null,
 "created_at": string,
 "criada_por": string | null,
+"demo": boolean,
 "desconto_max_operador": number,
 "id": string,
 "nome": string,
 "segmento": Database["public"]['Enums']["segmento"],
-"status": Database["public"]['Enums']["status_assinatura"],
 "telefone": string | null,
-"teste_ate": string,
 "updated_at": string,
 "venda_sem_estoque": Database["public"]['Enums']["politica_estoque"]
             }
@@ -589,12 +703,72 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"_exigir_saas_admin":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"_gerar_mensalidades":
+{ Args: { "p_loja"?: string }; Returns: number
+                           },
 "_hash_convite":
 { Args: { "p_token": string }; Returns: string
+                           },
+"_hoje_sp":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "_ler_etiqueta":
 { Args: { "p_codigo": string,"p_loja": Omit<Database["public"]['Tables']["lojas"]['Row'], Database["public"]['Tables']["lojas"]['ComputedFields']> }; Returns: Record<string, unknown>
                            },
+"_mensal_equivalente":
+{ Args: { "a": Omit<Database["public"]['Tables']["assinaturas"]['Row'], Database["public"]['Tables']["assinaturas"]['ComputedFields']> }; Returns: number
+                           },
+"_msg_limite":
+{ Args: { "p_qtd": number,"p_um": string,"p_varios": string }; Returns: string
+                           },
+"_observacao":
+{ Args: { "p": string }; Returns: string
+                           },
+"_plano_da_loja":
+{ Args: { "p_loja": string }; Returns: {
+              "ativo": boolean,
+"created_at": string,
+"descricao": string | null,
+"id": string,
+"max_caixas": number | null,
+"max_usuarios": number | null,
+"nome": string,
+"ordem": number,
+"segmentos": (Database["public"]['Enums']["segmento"])[],
+"updated_at": string,
+"valor_anual_centavos": number | null,
+"valor_mensal_centavos": number
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "planos"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"_plano_para":
+{ Args: { "p_plano": string,"p_segmento": Database["public"]['Enums']["segmento"] }; Returns: {
+              "ativo": boolean,
+"created_at": string,
+"descricao": string | null,
+"id": string,
+"max_caixas": number | null,
+"max_usuarios": number | null,
+"nome": string,
+"ordem": number,
+"segmentos": (Database["public"]['Enums']["segmento"])[],
+"updated_at": string,
+"valor_anual_centavos": number | null,
+"valor_mensal_centavos": number
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "planos"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "_produto_estoque":
 { Args: { "p_produto": string }; Returns: {
               "ativo": boolean,
@@ -621,6 +795,12 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"_proxima_prevista":
+{ Args: { "a": Omit<Database["public"]['Tables']["assinaturas"]['Row'], Database["public"]['Tables']["assinaturas"]['ComputedFields']> }; Returns: Json
+                           },
+"_proximo_vencimento":
+{ Args: { "a": Omit<Database["public"]['Tables']["assinaturas"]['Row'], Database["public"]['Tables']["assinaturas"]['ComputedFields']> }; Returns: string
+                           },
 "_quantidade_valida":
 { Args: { "p_nome": string,"p_pode_zero"?: boolean,"p_qtd": number,"p_unidade": Database["public"]['Enums']["unidade"] }; Returns: number
                            },
@@ -629,6 +809,9 @@ isOneToOne: false
                            },
 "_saldo_cliente":
 { Args: { "p_cliente": string }; Returns: number
+                           },
+"_situacao_loja":
+{ Args: { "p_loja": string }; Returns: Json
                            },
 "_tanque_estoque":
 { Args: { "p_tanque": string }; Returns: {
@@ -647,11 +830,38 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"_valor_do_plano":
+{ Args: { "p": Omit<Database["public"]['Tables']["planos"]['Row'], Database["public"]['Tables']["planos"]['ComputedFields']>,"p_ciclo": Database["public"]['Enums']["ciclo_cobranca"] }; Returns: number
+                           },
 "abrir_caixa":
 { Args: { "p_fundo_centavos": number,"p_loja": string }; Returns: string
                            },
 "aceitar_convite":
 { Args: { "p_token": string }; Returns: string
+                           },
+"admin_acao_loja":
+{ Args: { "p": Json,"p_acao": string,"p_loja": string,"p_observacao": string }; Returns: Json
+                           },
+"admin_cadastrar_loja":
+{ Args: { "p": Json }; Returns: Json
+                           },
+"admin_link_dono":
+{ Args: { "p_loja": string }; Returns: Json
+                           },
+"admin_loja":
+{ Args: { "p_loja": string }; Returns: Json
+                           },
+"admin_painel":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_planos":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_salvar_config":
+{ Args: { "p": Json }; Returns: undefined
+                           },
+"admin_salvar_plano":
+{ Args: { "p": Json }; Returns: string
                            },
 "ajustar_estoque":
 { Args: { "p_motivo": string,"p_produto": string,"p_quantidade": number }; Returns: Json
@@ -668,14 +878,14 @@ isOneToOne: false
 "contar_estoque":
 { Args: { "p_motivo"?: string,"p_produto": string,"p_quantidade": number }; Returns: Json
                            },
+"contato_comercial":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "credito_cliente":
 { Args: { "p_cliente": string }; Returns: Json
                            },
 "criar_convite":
 { Args: { "p_loja": string,"p_nome"?: string,"p_papel": Database["public"]['Enums']["papel"],"p_telefone"?: string }; Returns: Json
-                           },
-"criar_loja":
-{ Args: { "p_cnpj"?: string,"p_nome": string,"p_segmento": Database["public"]['Enums']["segmento"],"p_telefone"?: string }; Returns: string
                            },
 "descarregar_tanque":
 { Args: { "p_custo_total_centavos"?: number,"p_documento"?: string,"p_fornecedor"?: string,"p_litros": number,"p_tanque": string }; Returns: Json
@@ -722,6 +932,9 @@ isOneToOne: false
 "meus_acessos_desativados":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"minha_assinatura":
+{ Args: { "p_loja": string }; Returns: Json
+                           },
 "minhas_lojas":
 { Args: { "p_minimo"?: Database["public"]['Enums']["papel"] }; Returns: string[]
                            },
@@ -755,6 +968,9 @@ isOneToOne: false
 "semear_catalogo":
 { Args: { "p_loja": string,"p_segmento": Database["public"]['Enums']["segmento"] }; Returns: undefined
                            },
+"situacao_loja":
+{ Args: { "p_loja": string }; Returns: Json
+                           },
 "sugestao_fundo":
 { Args: { "p_loja": string }; Returns: number
                            },
@@ -769,7 +985,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "forma_pagamento": "pix"|"dinheiro"|"debito"|"credito"|"prazo","funcao_funcionario": "operador"|"frentista"|"vendedor"|"entregador","papel": "operador"|"gerente"|"dono","politica_estoque": "avisar"|"bloquear","segmento": "comercio"|"posto"|"distribuidora","status_assinatura": "teste"|"ativa"|"atrasada"|"bloqueada"|"cancelada","status_caixa": "aberto"|"fechado","status_venda": "concluida"|"cancelada","tipo_mov_estoque": "entrada"|"contagem"|"ajuste"|"descarga"|"medicao","tipo_movimento": "sangria"|"suprimento"|"devolucao","unidade": "UN"|"KG"|"L"
+            "ciclo_cobranca": "mensal"|"anual","forma_pagamento": "pix"|"dinheiro"|"debito"|"credito"|"prazo","funcao_funcionario": "operador"|"frentista"|"vendedor"|"entregador","papel": "operador"|"gerente"|"dono","politica_estoque": "avisar"|"bloquear","segmento": "comercio"|"posto"|"distribuidora","status_caixa": "aberto"|"fechado","status_mensalidade": "aberta"|"paga"|"cancelada","status_venda": "concluida"|"cancelada","tipo_mov_estoque": "entrada"|"contagem"|"ajuste"|"descarga"|"medicao","tipo_movimento": "sangria"|"suprimento"|"devolucao","unidade": "UN"|"KG"|"L"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -885,7 +1101,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "forma_pagamento": ["pix", "dinheiro", "debito", "credito", "prazo"],"funcao_funcionario": ["operador", "frentista", "vendedor", "entregador"],"papel": ["operador", "gerente", "dono"],"politica_estoque": ["avisar", "bloquear"],"segmento": ["comercio", "posto", "distribuidora"],"status_assinatura": ["teste", "ativa", "atrasada", "bloqueada", "cancelada"],"status_caixa": ["aberto", "fechado"],"status_venda": ["concluida", "cancelada"],"tipo_mov_estoque": ["entrada", "contagem", "ajuste", "descarga", "medicao"],"tipo_movimento": ["sangria", "suprimento", "devolucao"],"unidade": ["UN", "KG", "L"]
+            "ciclo_cobranca": ["mensal", "anual"],"forma_pagamento": ["pix", "dinheiro", "debito", "credito", "prazo"],"funcao_funcionario": ["operador", "frentista", "vendedor", "entregador"],"papel": ["operador", "gerente", "dono"],"politica_estoque": ["avisar", "bloquear"],"segmento": ["comercio", "posto", "distribuidora"],"status_caixa": ["aberto", "fechado"],"status_mensalidade": ["aberta", "paga", "cancelada"],"status_venda": ["concluida", "cancelada"],"tipo_mov_estoque": ["entrada", "contagem", "ajuste", "descarga", "medicao"],"tipo_movimento": ["sangria", "suprimento", "devolucao"],"unidade": ["UN", "KG", "L"]
           }
         }
 } as const

@@ -3,7 +3,7 @@
  * papéis e desativação, lista da equipe com e-mail e caixa aberto.
  */
 import { beforeAll, describe, expect, it } from "vitest";
-import { como, comoAdmin, criarBanco, criarUsuario, deveFalhar, type Db } from "./db";
+import { como, comoAdmin, criarBanco, criarLoja, criarUsuario, deveFalhar, type Db } from "./db";
 
 let db: Db;
 let ana: string; // dona
@@ -26,7 +26,7 @@ const papel = async (user: string) =>
 beforeAll(async () => {
   db = await criarBanco();
   [ana, gil, olivia, zeca, rita] = await Promise.all(["ana", "gil", "olivia", "zeca", "rita"].map((n) => criarUsuario(db, `${n}@exemplo.com`, n)));
-  mercado = await valor<string>(ana, "select public.criar_loja('Mercadinho', 'comercio')");
+  mercado = await criarLoja(db, ana, "Mercadinho", "comercio");
   await comoAdmin(db, (tx) => tx.query("insert into public.membros (loja_id, user_id, papel) values ($1, $2, 'gerente'), ($1, $3, 'operador')", [mercado, gil, olivia]));
 }, 60_000);
 

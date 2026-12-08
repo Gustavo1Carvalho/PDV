@@ -3,7 +3,7 @@
  * Rodam as migrações reais num Postgres em memória.
  */
 import { beforeAll, describe, expect, it } from "vitest";
-import { como, comoAdmin, criarBanco, criarUsuario, deveFalhar, type Db } from "./db";
+import { como, comoAdmin, criarBanco, criarLoja, criarUsuario, deveFalhar, type Db } from "./db";
 
 let db: Db;
 let ana: string; // dona da loja A (posto)
@@ -20,14 +20,8 @@ beforeAll(async () => {
   olivia = await criarUsuario(db, "olivia@exemplo.com", "Olívia");
   gil = await criarUsuario(db, "gil@exemplo.com", "Gil");
 
-  lojaA = await como(db, ana, async (tx) => {
-    const r = await tx.query<{ id: string }>("select public.criar_loja('Posto Estrela', 'posto', '12.345.678/0001-90', '(11) 98765-4321') as id");
-    return r.rows[0].id;
-  });
-  lojaB = await como(db, bruno, async (tx) => {
-    const r = await tx.query<{ id: string }>("select public.criar_loja('Mercadinho Bom Preço', 'comercio') as id");
-    return r.rows[0].id;
-  });
+  lojaA = await criarLoja(db, ana, "Posto Estrela", "posto", "12.345.678/0001-90", "(11) 98765-4321");
+  lojaB = await criarLoja(db, bruno, "Mercadinho Bom Preço", "comercio");
 
   await comoAdmin(db, (tx) =>
     tx.query("insert into public.membros (loja_id, user_id, papel) values ($1, $2, 'operador'), ($1, $3, 'gerente')", [lojaA, olivia, gil]),
@@ -37,16 +31,15 @@ beforeAll(async () => {
 const contar = (db: Db, user: string | null, sql: string, params: unknown[] = []) =>
   como(db, user, async (tx) => (await tx.query<{ n: number }>(`select count(*)::int as n from (${sql}) t`, params)).rows[0].n);
 
-describe("criar_loja", () => {
-  it("cria a loja em teste de 14 dias, com o usuário como dono e CNPJ/telefone só com dígitos", async () => {
+describe("criação da loja", () => {
+  it("cria a loja com o dono e CNPJ/telefone só com dígitos (sem teste grátis)", async () => {
     const loja = await como(db, ana, async (tx) =>
-      (await tx.query<{ status: string; dias: number; cnpj: string; telefone: string; papel: string }>(
-        `select l.status, round(extract(epoch from l.teste_ate - now()) / 86400)::int as dias, l.cnpj, l.telefone, public.meu_papel(l.id) as papel
-         from public.lojas l where l.id = $1`,
+      (await tx.query<{ cnpj: string; telefone: string; papel: string; demo: boolean }>(
+        `select l.cnpj, l.telefone, public.meu_papel(l.id) as papel, l.demo from public.lojas l where l.id = $1`,
         [lojaA],
       )).rows[0],
     );
-    expect(loja).toEqual({ status: "teste", dias: 14, cnpj: "12345678000190", telefone: "11987654321", papel: "dono" });
+    expect(loja).toEqual({ cnpj: "12345678000190", telefone: "11987654321", papel: "dono", demo: false });
   });
 
   it("carrega o catálogo do posto com tanques e bicos", async () => {
@@ -63,22 +56,21 @@ describe("criar_loja", () => {
 
   it("carrega a distribuidora com preço de caixa", async () => {
     const carla = await criarUsuario(db, "carla@exemplo.com");
-    await como(db, carla, (tx) => tx.query("select public.criar_loja('Distribuidora Gelada', 'distribuidora')"));
+    await criarLoja(db, carla, "Distribuidora Gelada", "distribuidora");
     expect(await contar(db, carla, "select 1 from public.produtos where unidades_caixa is not null")).toBe(10);
   });
 
-  it("recusa quem não está logado", async () => {
-    const msg = await deveFalhar(como(db, null, (tx) => tx.query("select public.criar_loja('X loja', 'comercio')")));
-    expect(msg).toMatch(/permission denied|login/i);
+  it("ninguém cria loja sozinho: nem logado, nem sem login (só o administrador, pelo painel)", async () => {
+    const dan = await criarUsuario(db, "dan@exemplo.com");
+    expect(await deveFalhar(como(db, dan, (tx) => tx.query("select public._criar_loja($1, 'X loja', 'comercio')", [dan])))).toMatch(/permission denied/);
+    expect(await deveFalhar(como(db, null, (tx) => tx.query("select public._criar_loja(null, 'X loja', 'comercio')")))).toMatch(/permission denied/);
+    expect(await deveFalhar(como(db, dan, (tx) => tx.query("select public.admin_cadastrar_loja('{}'::jsonb)")))).toMatch(/Só o administrador/);
   });
 
-  it("limita a 3 lojas por dono", async () => {
-    const dan = await criarUsuario(db, "dan@exemplo.com");
-    for (let i = 1; i <= 3; i++) {
-      await como(db, dan, (tx) => tx.query("select public.criar_loja($1, 'comercio')", [`Loja ${i}`]));
-    }
-    const msg = await deveFalhar(como(db, dan, (tx) => tx.query("select public.criar_loja('Loja 4', 'comercio')")));
-    expect(msg).toMatch(/3 lojas/);
+  it("sem limite de lojas por dono", async () => {
+    const eva = await criarUsuario(db, "eva@exemplo.com");
+    for (let i = 1; i <= 4; i++) await criarLoja(db, eva, `Loja ${i}`, "comercio");
+    expect(await contar(db, eva, "select 1 from public.lojas")).toBe(4);
   });
 });
 
@@ -154,12 +146,13 @@ describe("papéis", () => {
     expect(await deveFalhar(como(db, olivia, (tx) => tx.query("insert into public.clientes (loja_id, nome) values ($1, 'Direto')", [lojaA])))).toMatch(/permission denied/);
   });
 
-  it("ninguém muda o status da assinatura pela API, nem o dono", async () => {
-    const msg = await deveFalhar(
-      como(db, ana, (tx) => tx.query("update public.lojas set status = 'ativa' where id = $1", [lojaA])),
-    );
-    expect(msg).toMatch(/permission denied/);
-    await deveFalhar(como(db, ana, (tx) => tx.query("update public.lojas set teste_ate = now() + interval '1 year'")));
+  it("ninguém mexe na cobrança pela API, nem o dono", async () => {
+    expect(await deveFalhar(como(db, ana, (tx) => tx.query("update public.lojas set demo = true where id = $1", [lojaA])))).toMatch(/permission denied/);
+    for (const tabela of ["assinaturas", "mensalidades", "planos", "saas_config", "assinatura_historico"]) {
+      expect(await deveFalhar(como(db, ana, (tx) => tx.query(`select * from public.${tabela}`)))).toMatch(/permission denied/);
+    }
+    expect(await deveFalhar(como(db, ana, (tx) => tx.query("update public.mensalidades set status = 'paga'")))).toMatch(/permission denied/);
+    expect(await deveFalhar(como(db, ana, (tx) => tx.query("select public._gerar_mensalidades()")))).toMatch(/permission denied/);
   });
 
   it("dono edita o nome da loja; gerente não", async () => {

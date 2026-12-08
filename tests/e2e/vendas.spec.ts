@@ -32,7 +32,7 @@ test("vendas: lista, filtro, 2ª via e cancelamento com motivo", async ({ page }
   expect(error).toBeNull();
   const dona = createClient(url!, publica!, { auth: { persistSession: false } });
   await dona.auth.signInWithPassword({ email, password: senha });
-  const { data: lojaId } = await dona.rpc("criar_loja", { p_nome: "Mercadinho Vendas E2E", p_segmento: "comercio" });
+  const { data: lojaId } = await admin.rpc("_criar_loja", { p_dono: criado.user!.id, p_nome: "Mercadinho Vendas E2E", p_segmento: "comercio" });
 
   try {
     // Preparação: estoque contado (administrador), caixa aberto e 3 vendas pela API, como a dona.

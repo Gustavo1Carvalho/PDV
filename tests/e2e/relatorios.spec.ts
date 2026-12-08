@@ -36,7 +36,7 @@ test("relatório do mês: totais, cancelamento, troca de mês e planilha; operad
   const { data: o } = await admin.auth.admin.createUser({ email: opEmail, password: senha, email_confirm: true, user_metadata: { nome: "Operador Relatório" } });
   const dona = createClient(url!, publica!, { auth: { persistSession: false } });
   await dona.auth.signInWithPassword({ email: d.user!.email!, password: senha });
-  const { data: lojaId } = await dona.rpc("criar_loja", { p_nome: "Mercadinho Relatório E2E", p_segmento: "comercio" });
+  const { data: lojaId } = await admin.rpc("_criar_loja", { p_dono: d.user!.id, p_nome: "Mercadinho Relatório E2E", p_segmento: "comercio" });
   await admin.from("membros").insert({ loja_id: lojaId, user_id: o.user!.id, papel: "operador" });
 
   try {

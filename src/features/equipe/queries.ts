@@ -45,6 +45,7 @@ export async function listarConvites(lojaId: string): Promise<ConvitePendente[]>
     .from("convites")
     .select("id, nome, telefone, papel, created_at, expira_em")
     .eq("loja_id", lojaId)
+    .neq("papel", "dono") // link de dono é coisa do Balcão PDV
     .is("aceito_em", null)
     .is("cancelado_em", null)
     .gt("expira_em", new Date().toISOString())
@@ -69,7 +70,7 @@ export async function verConvite(token: string): Promise<ConviteVisto | null> {
   const { data } = await supabase.rpc("ver_convite", { p_token: token });
   if (!data) return null;
   const c = data as { loja: string; segmento: Enums<"segmento">; papel: Papel; nome: string | null; convidado_por: string; expira_em: string; situacao: ConviteVisto["situacao"] };
-  return { loja: c.loja, segmento: c.segmento, papel: c.papel, nome: c.nome, convidadoPor: nomeProprio(c.convidado_por), expiraEm: c.expira_em, situacao: c.situacao };
+  return { loja: c.loja, segmento: c.segmento, papel: c.papel, nome: c.nome, convidadoPor: c.papel === "dono" ? c.convidado_por : nomeProprio(c.convidado_por), expiraEm: c.expira_em, situacao: c.situacao };
 }
 
 /** Nomes das lojas em que o acesso do usuário logado foi desativado. */

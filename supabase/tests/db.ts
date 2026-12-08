@@ -81,3 +81,18 @@ export async function deveFalhar(p: Promise<unknown>): Promise<string> {
 export async function comoAdmin<T>(db: Db, fn: (tx: Transaction) => Promise<T>): Promise<T> {
   return db.transaction(fn);
 }
+
+/**
+ * Cria uma loja com `dono` como dono (como o painel do administrador / scripts
+ * com a chave de serviço fazem). Sem assinatura: loja liberada, sem cobrança.
+ */
+export async function criarLoja(db: Db, dono: string, nome: string, segmento: string, cnpj?: string, telefone?: string): Promise<string> {
+  const { rows } = await db.query<{ id: string }>("select public._criar_loja($1, $2, $3::public.segmento, $4, $5) as id", [
+    dono,
+    nome,
+    segmento,
+    cnpj ?? null,
+    telefone ?? null,
+  ]);
+  return rows[0].id;
+}

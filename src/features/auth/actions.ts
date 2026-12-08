@@ -7,7 +7,7 @@ import { publicEnv } from "@/lib/env";
 import { COOKIE_LOJA, destinoSeguro } from "@/lib/auth";
 import { errosDeCampo, valoresDe, type EstadoForm } from "@/lib/forms";
 import { traduzirErroAuth } from "./errors";
-import { cadastrarSchema, entrarSchema, recuperarSchema, redefinirSchema } from "./schemas";
+import { entrarSchema, recuperarSchema, redefinirSchema } from "./schemas";
 
 export async function entrar(_: EstadoForm, fd: FormData): Promise<EstadoForm> {
   const parsed = entrarSchema.safeParse(Object.fromEntries(fd));
@@ -21,8 +21,8 @@ export async function entrar(_: EstadoForm, fd: FormData): Promise<EstadoForm> {
   const destino = destinoSeguro(parsed.data.next);
   if (destino.startsWith("/convite/")) redirect(destino);
 
-  // Quem ainda não tem loja vai direto criar a sua (sem passar pelo painel,
-  // que só redirecionaria para lá: economiza uma ida e volta inteira).
+  // Quem ainda não tem loja vai direto para a tela "sem loja" (sem passar pelo
+  // painel, que só redirecionaria para lá: economiza uma ida e volta inteira).
   const { count } = await supabase
     .from("membros")
     .select("loja_id", { count: "exact", head: true })
@@ -31,27 +31,6 @@ export async function entrar(_: EstadoForm, fd: FormData): Promise<EstadoForm> {
   if (count === 0) redirect("/onboarding");
 
   redirect(destino);
-}
-
-export async function cadastrar(_: EstadoForm, fd: FormData): Promise<EstadoForm> {
-  const parsed = cadastrarSchema.safeParse(Object.fromEntries(fd));
-  if (!parsed.success) return { campos: errosDeCampo(parsed.error), valores: valoresDe(fd) };
-
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({
-    email: parsed.data.email,
-    password: parsed.data.senha,
-    options: {
-      data: { nome: parsed.data.nome },
-      emailRedirectTo: `${publicEnv().NEXT_PUBLIC_SITE_URL}/auth/confirm?next=/onboarding`,
-    },
-  });
-  if (error) return { erro: traduzirErroAuth(error), valores: valoresDe(fd) };
-
-  // Confirmação de e-mail desligada (comum em desenvolvimento): já entra logado.
-  if (data.session) redirect("/onboarding");
-
-  return { ok: true, mensagem: parsed.data.email };
 }
 
 export async function recuperarSenha(_: EstadoForm, fd: FormData): Promise<EstadoForm> {

@@ -53,7 +53,7 @@ test("venda completa no comércio, do caixa ao fechamento", async ({ page }, inf
   // Prepara a loja pela API como a própria dona (respeita o RLS).
   const dona = createClient(url!, publica!, { auth: { persistSession: false } });
   await dona.auth.signInWithPassword({ email, password: senha });
-  const { data: lojaId } = await dona.rpc("criar_loja", { p_nome: "Mercadinho E2E", p_segmento: "comercio" });
+  const { data: lojaId } = await admin.rpc("_criar_loja", { p_dono: criado.user!.id, p_nome: "Mercadinho E2E", p_segmento: "comercio" });
   // Preparação direta (administrador): pelo app, estoque e código só mudam pelas funções.
   await admin.from("produtos").update({ estoque: 50 }).eq("loja_id", lojaId!);
   const { data: feijao } = await admin.from("produtos").select("id").eq("loja_id", lojaId!).eq("nome", "Feijão carioca 1 kg").single();

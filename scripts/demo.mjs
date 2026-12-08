@@ -256,9 +256,12 @@ async function carregarLoja(lojaId, segmento) {
 
 async function prepararLoja(dono, segmento, ids) {
   const cfg = SEGMENTOS[segmento];
-  const { data: lojaId, error } = await dono.rpc("criar_loja", { p_nome: cfg.nome, p_segmento: segmento, p_telefone: cfg.telefone });
+  // Só o administrador cria loja (sem cadastro livre): com a chave de serviço.
+  const { data: lojaId, error } = await admin.rpc("_criar_loja", { p_dono: ids.dono, p_nome: cfg.nome, p_segmento: segmento, p_telefone: cfg.telefone });
   if (error) throw error;
-  await admin.from("lojas").update({ status: "ativa" }).eq("id", lojaId);
+  // Loja de demonstração: sempre liberada, sem cobrança.
+  const { error: eDemo } = await admin.from("lojas").update({ demo: true }).eq("id", lojaId);
+  if (eDemo) throw eDemo;
   await inserir("membros", [{ loja_id: lojaId, user_id: ids.operador, papel: "operador" }]);
   if (cfg.funcionarios.length) await inserir("funcionarios", cfg.funcionarios.map(({ nome, funcao }) => ({ loja_id: lojaId, nome, funcao })));
   // "perfil" é só do gerador (não é coluna)

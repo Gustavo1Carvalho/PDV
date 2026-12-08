@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useSyncExternalStore, useTransition } from "react";
-import { CheckIcon, ChevronsUpDownIcon, LogOutIcon, MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon } from "lucide-react";
+import { CheckIcon, ChevronsUpDownIcon, CreditCardIcon, LogOutIcon, MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, ShieldIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,7 +22,6 @@ import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { sair } from "@/features/auth/actions";
 import { trocarLoja } from "@/features/lojas/actions";
 import { useHotkey } from "@/hooks/use-hotkey";
-import { diasRestantes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { isAtivo, NAV_PRINCIPAL, NAV_SECUNDARIA, type NavItem } from "./nav";
 
@@ -59,19 +58,36 @@ function useSidebarRecolhida() {
 const PAPEL_NOME = { dono: "Dono", gerente: "Gerente", operador: "Operador" } as const;
 
 export type ShellDados = {
-  /** testeAte: fim do teste grátis (ISO), ou null fora do teste */
-  loja: { id: string; nome: string; segmentoNome: string; testeAte: string | null };
+  loja: { id: string; nome: string; segmentoNome: string };
   lojas: { id: string; nome: string; segmentoNome: string }[];
   usuario: { nome: string; email: string; papel: keyof typeof PAPEL_NOME };
+  /** administrador do Balcão PDV (link para o painel) */
+  admin: boolean;
 };
 
-export function AppShell({ dados, children }: { dados: ShellDados; children: React.ReactNode }) {
+/**
+ * faixa: aviso da assinatura no topo. bloqueio: tela que entra no lugar das
+ * páginas quando a loja está bloqueada (menos em "Minha assinatura", para pagar).
+ */
+export function AppShell({
+  dados,
+  faixa,
+  bloqueio,
+  children,
+}: {
+  dados: ShellDados;
+  faixa?: React.ReactNode;
+  bloqueio?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [recolhida, alternar] = useSidebarRecolhida();
+  // Loja travada ou bloqueada: nada de atalho ou botão para vender (a venda não abre).
+  const bloqueada = Boolean(bloqueio);
   // F2 leva para a venda de qualquer tela; dentro da venda, a própria tela foca a busca.
   useHotkey("F2", () => {
-    if (!isAtivo(pathname, "/vender")) router.push("/vender");
+    if (!bloqueada && !isAtivo(pathname, "/vender")) router.push("/vender");
   });
 
   return (
@@ -121,11 +137,14 @@ export function AppShell({ dados, children }: { dados: ShellDados; children: Rea
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar dados={dados} />
-        <main className="flex-1 px-4 pt-6 pb-28 sm:px-6 md:pb-10 lg:px-10 print:p-0">{children}</main>
+        <TopBar dados={dados} bloqueada={bloqueada} />
+        {faixa}
+        <main className="flex-1 px-4 pt-6 pb-28 sm:px-6 md:pb-10 lg:px-10 print:p-0">
+          {bloqueio && !isAtivo(pathname, "/assinatura") ? bloqueio : children}
+        </main>
       </div>
 
-      <BottomNav pathname={pathname} />
+      <BottomNav pathname={pathname} bloqueada={bloqueada} />
     </div>
   );
 }
@@ -203,18 +222,12 @@ function LojaSwitcher({ dados, recolhida }: { dados: ShellDados; recolhida: bool
             {l.id === loja.id && <CheckIcon className="size-4 text-brand" />}
           </DropdownMenuItem>
         ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link href="/onboarding">
-            <PlusIcon /> Criar outra loja
-          </Link>
-        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
-function TopBar({ dados }: { dados: ShellDados }) {
+function TopBar({ dados, bloqueada }: { dados: ShellDados; bloqueada: boolean }) {
   const { loja, usuario } = dados;
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b print:hidden bg-background/85 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70 sm:px-6 lg:px-10">
@@ -224,12 +237,13 @@ function TopBar({ dados }: { dados: ShellDados }) {
       <span className="truncate text-sm font-medium md:hidden">{loja.nome}</span>
 
       <div className="ml-auto flex items-center gap-2 sm:gap-3">
-        {loja.testeAte && <SeloTeste testeAte={loja.testeAte} />}
-        <Button asChild size="sm" className="hidden sm:inline-flex">
-          <Link href="/vender">
-            Nova venda <Kbd>F2</Kbd>
-          </Link>
-        </Button>
+        {!bloqueada && (
+          <Button asChild size="sm" className="hidden sm:inline-flex">
+            <Link href="/vender">
+              Nova venda <Kbd>F2</Kbd>
+            </Link>
+          </Button>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger
             className="grid size-8 place-items-center rounded-full bg-secondary text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
@@ -246,6 +260,20 @@ function TopBar({ dados }: { dados: ShellDados }) {
               <span className="truncate text-xs text-muted-foreground">{usuario.email}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            {usuario.papel !== "operador" && (
+              <DropdownMenuItem asChild>
+                <Link href="/assinatura">
+                  <CreditCardIcon /> Minha assinatura
+                </Link>
+              </DropdownMenuItem>
+            )}
+            {dados.admin && (
+              <DropdownMenuItem asChild>
+                <Link href="/admin">
+                  <ShieldIcon /> Painel do administrador
+                </Link>
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem asChild>
               <form action={sair} className="w-full">
                 <button type="submit" className="flex w-full items-center gap-2">
@@ -260,25 +288,7 @@ function TopBar({ dados }: { dados: ShellDados }) {
   );
 }
 
-const semInscricao = () => () => {};
-
-/**
- * "Teste grátis · N dias". Calculado no navegador: o relógio não pode ser lido
- * durante a pré-renderização do servidor (Cache Components). No HTML do
- * servidor o selo não aparece e surge assim que a página hidrata.
- */
-function SeloTeste({ testeAte }: { testeAte: string }) {
-  const dias = useSyncExternalStore(semInscricao, () => diasRestantes(testeAte), () => null);
-  if (dias === null) return null;
-  return (
-    <span className="hidden h-7 items-center rounded-full border px-2.5 text-xs text-muted-foreground animate-fade-up sm:inline-flex">
-      Teste grátis ·{" "}
-      <span className="num ml-1 font-medium text-foreground">{dias <= 0 ? "termina hoje" : `${dias} ${dias === 1 ? "dia" : "dias"}`}</span>
-    </span>
-  );
-}
-
-function BottomNav({ pathname }: { pathname: string }) {
+function BottomNav({ pathname, bloqueada }: { pathname: string; bloqueada: boolean }) {
   const itens = NAV_PRINCIPAL.filter((i) => i.mobile);
   const resto = [...NAV_PRINCIPAL.filter((i) => !i.mobile), ...NAV_SECUNDARIA];
   const restoAtivo = resto.some((i) => isAtivo(pathname, i.href));
@@ -291,7 +301,7 @@ function BottomNav({ pathname }: { pathname: string }) {
       <ul className="grid grid-cols-5">
         {itens.map((item) => {
           const ativo = isAtivo(pathname, item.href);
-          const destaque = item.href === "/vender";
+          const destaque = item.href === "/vender" && !bloqueada;
           return (
             <li key={item.href}>
               <Link
