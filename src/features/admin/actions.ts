@@ -10,6 +10,9 @@ import { formatData } from "@/lib/format";
 import { errosDeCampo } from "@/lib/forms";
 import { SEGMENTOS } from "@/lib/segmentos";
 import { createClient } from "@/lib/supabase/server";
+import { processarEvento, sincronizarLoja, type EventoAsaas } from "@/features/assinatura/pagamento.server";
+import { EVENTOS_WEBHOOK } from "@/lib/asaas/regras";
+import { asaas, configAsaas, urlDoAviso } from "@/lib/asaas/servidor";
 import { criarLojaSchema } from "@/features/lojas/schemas";
 
 type Resultado<T = object> = ({ ok: true } & T) | { ok: false; erro?: string; campos?: Record<string, string> };
@@ -30,6 +33,8 @@ function explicarErro(error: ErroBanco | null, oQue: string): string {
 
 const opcional = (v: unknown) => (v === "" || v === null ? undefined : v);
 const data = z.preprocess(opcional, z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").optional());
+/** "2,5" ou "2.5" → 2.5; vazio → 0 */
+const decimal = (v: unknown) => (typeof v === "string" ? (v.trim() === "" ? 0 : Number(v.trim().replace(",", "."))) : v);
 const observacao = z.preprocess(opcional, z.string().trim().max(300, "Observação muito longa (até 300 letras).").optional());
 
 // ── Link de acesso do dono ───────────────────────────────────────────────────
@@ -140,7 +145,7 @@ const acaoSchema = z.object({
   observacao: z.string().trim().min(3, "Escreva uma observação (o motivo).").max(300, "Observação muito longa (até 300 letras)."),
 });
 
-export async function acaoLoja(entrada: z.input<typeof acaoSchema>): Promise<Resultado> {
+export async function acaoLoja(entrada: z.input<typeof acaoSchema>): Promise<Resultado<{ aviso?: string }>> {
   await exigirAdminSaas();
   const p = acaoSchema.safeParse(entrada);
   if (!p.success) return { ok: false, campos: errosDeCampo(p.error) };
@@ -152,9 +157,21 @@ export async function acaoLoja(entrada: z.input<typeof acaoSchema>): Promise<Res
     p_observacao: p.data.observacao,
   });
   if (error) return { ok: false, erro: explicarErro(error, "fazer esta ação") };
+  // Cobrança do Asaas de mensalidade cancelada ou paga à mão não pode continuar aberta.
+  let aviso: string | undefined;
+  if (MEXEM_NO_ASAAS.has(p.data.acao)) {
+    const problemas = await sincronizarLoja(p.data.lojaId, { cliente: p.data.acao === "dono" });
+    if (problemas.length) {
+      console.error("[admin] Asaas não sincronizado:", problemas);
+      aviso = `Feito no sistema, mas o Asaas não foi atualizado: ${problemas.join("; ")}. Confira no painel do Asaas.`;
+    }
+  }
   refresh();
-  return { ok: true };
+  return { ok: true, aviso };
 }
+
+/** Ações que precisam ser repetidas no Asaas (apagar cobrança, atualizar dados do dono). */
+const MEXEM_NO_ASAAS = new Set<AcaoLoja>(["registrar_pagamento", "cancelar_mensalidade", "cortesia", "dono"]);
 
 // ── Planos ───────────────────────────────────────────────────────────────────
 const limite = z.preprocess(opcional, z.coerce.number().int("Use um número inteiro.").min(1, "Pelo menos 1 (ou deixe vazio para sem limite).").optional());
@@ -205,6 +222,8 @@ const configSchema = z.object({
   carenciaDias: z.coerce.number("Informe a carência.").int().min(1, "De 1 a 60 dias.").max(60, "De 1 a 60 dias."),
   avisoDias: z.coerce.number("Informe o aviso.").int().min(0, "De 0 a 15 dias.").max(15, "De 0 a 15 dias."),
   antecedenciaDias: z.coerce.number("Informe a antecedência.").int().min(1, "De 1 a 30 dias.").max(30, "De 1 a 30 dias."),
+  multa: z.preprocess(decimal, z.number("Use um número, por exemplo 2.").min(0, "De 0 a 10%.").max(10, "De 0 a 10%.")),
+  juros: z.preprocess(decimal, z.number("Use um número, por exemplo 1.").min(0, "De 0 a 10% ao mês.").max(10, "De 0 a 10% ao mês.")),
   whatsapp: z.preprocess(
     opcional,
     z
@@ -226,6 +245,8 @@ export async function salvarConfig(dados: z.input<typeof configSchema>): Promise
       carencia_dias: p.data.carenciaDias,
       aviso_dias: p.data.avisoDias,
       antecedencia_dias: p.data.antecedenciaDias,
+      multa_percentual: p.data.multa,
+      juros_mensal_percentual: p.data.juros,
       whatsapp_comercial: p.data.whatsapp ?? null,
     },
   });
@@ -237,4 +258,54 @@ export async function salvarConfig(dados: z.input<typeof configSchema>): Promise
   }
   refresh();
   return { ok: true };
+}
+
+// ── Asaas: alertas, avisos e aviso automático ────────────────────────────────
+export async function resolverAlerta(id: number): Promise<Resultado> {
+  await exigirAdminSaas();
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, erro: "Alerta não encontrado." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_resolver_alerta", { p_id: id });
+  if (error) return { ok: false, erro: explicarErro(error, "marcar o alerta como resolvido") };
+  refresh();
+  return { ok: true };
+}
+
+/** Processa de novo um aviso do Asaas que deu erro (busca o pagamento de novo no Asaas). */
+export async function reprocessarAviso(id: string): Promise<Resultado<{ resultado: string }>> {
+  await exigirAdminSaas();
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) return { ok: false, erro: "Aviso não encontrado." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_asaas_evento", { p_id: id });
+  if (error) return { ok: false, erro: explicarErro(error, "ler o aviso") };
+  if (!data) return { ok: false, erro: "Aviso não encontrado." };
+  const resultado = await processarEvento(data as unknown as EventoAsaas, { reprocessar: true });
+  refresh();
+  if (resultado === "erro") return { ok: false, erro: "Deu erro de novo. Veja a mensagem na lista de avisos." };
+  return { ok: true, resultado };
+}
+
+/**
+ * Liga o aviso automático do Asaas (webhook) apontando para este sistema.
+ * Só funciona com o sistema publicado (endereço https público): o Asaas não
+ * alcança o localhost.
+ */
+export async function ligarAvisoAsaas(): Promise<Resultado<{ url: string }>> {
+  const admin = await exigirAdminSaas();
+  const cfg = configAsaas();
+  const a = asaas();
+  if (!cfg || !a) return { ok: false, erro: "O Asaas não está configurado (ASAAS_API_KEY e ASAAS_API_URL)." };
+  if (!cfg.webhookToken) return { ok: false, erro: "Falta o ASAAS_WEBHOOK_TOKEN (pelo menos 32 letras e números) nas variáveis do servidor." };
+  const url = urlDoAviso();
+  if (!url.startsWith("https://")) return { ok: false, erro: "O aviso automático só pode ser ligado com o sistema publicado (endereço https)." };
+  try {
+    const existente = (await a.listarWebhooks()).find((w) => w.url === url);
+    const dados = { name: "Balcão PDV", url, email: admin.email ?? "", enabled: true, interrupted: false, events: [...EVENTOS_WEBHOOK], authToken: cfg.webhookToken };
+    if (existente) await a.atualizarWebhook(existente.id, dados);
+    else await a.criarWebhook({ ...dados, apiVersion: 3, sendType: "SEQUENTIALLY" });
+  } catch (e) {
+    return { ok: false, erro: `O Asaas recusou: ${e instanceof Error ? e.message : String(e)}` };
+  }
+  refresh();
+  return { ok: true, url };
 }

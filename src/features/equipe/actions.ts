@@ -10,6 +10,7 @@ import { publicEnv } from "@/lib/env";
 import { mensagemDoBanco } from "@/lib/erros";
 import { formatData } from "@/lib/format";
 import { errosDeCampo, valoresDe, type EstadoForm } from "@/lib/forms";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { cadastrarSchema } from "@/features/auth/schemas";
 import { traduzirErroAuth } from "@/features/auth/errors";
@@ -105,8 +106,10 @@ export async function aceitarConvite(token: string): Promise<{ ok: true; destino
 }
 
 /**
- * Cria a conta a partir do convite. Com confirmação de e-mail ligada, o link
- * do e-mail traz a pessoa de volta para o convite; desligada, já aceita aqui.
+ * Cria a conta a partir do convite e liga a loja NA HORA, mesmo com a
+ * confirmação de e-mail ligada (antes, só na volta do link do e-mail; se essa
+ * volta falhasse, a conta ficava sem loja). Para entrar, a pessoa ainda
+ * confirma o e-mail; quando entra, a loja já está lá.
  */
 export async function cadastrarPorConvite(_: EstadoForm, fd: FormData): Promise<EstadoForm> {
   const token = String(fd.get("token") ?? "");
@@ -120,11 +123,21 @@ export async function cadastrarPorConvite(_: EstadoForm, fd: FormData): Promise<
     password: parsed.data.senha,
     options: {
       data: { nome: parsed.data.nome },
-      emailRedirectTo: `${publicEnv().NEXT_PUBLIC_SITE_URL}/auth/confirm?next=/convite/${token}`,
+      // A loja já fica ligada aqui: confirmado o e-mail, vai direto para o painel.
+      emailRedirectTo: `${publicEnv().NEXT_PUBLIC_SITE_URL}/auth/confirm?next=/painel`,
     },
   });
   if (error) return { erro: traduzirErroAuth(error), valores: valoresDe(fd) };
-  if (!data.session) return { ok: true, mensagem: parsed.data.email };
+  if (!data.session) {
+    // E-mail que já tem conta: o Supabase responde "ok" com uma conta sem identidades
+    // (para não revelar quem tem conta) e não manda e-mail nenhum.
+    if (!data.user?.identities?.length) {
+      return { erro: "Este e-mail já tem conta no Balcão PDV. Use “Entrar e aceitar”, logo abaixo, com a senha dela.", valores: valoresDe(fd) };
+    }
+    const { error: e3 } = await createAdminClient().rpc("_aceitar_convite", { p_token: token, p_user: data.user.id });
+    if (e3) return { erro: mensagemDoBanco(e3, "Sua conta foi criada, mas não deu para ligar a loja agora. Confirme o e-mail e abra o link de novo."), valores: valoresDe(fd) };
+    return { ok: true, mensagem: parsed.data.email };
+  }
 
   const { data: lojaId, error: e2 } = await supabase.rpc("aceitar_convite", { p_token: token });
   if (e2 || !lojaId) return { erro: mensagemDoBanco(e2, "Sua conta foi criada, mas o convite não pôde ser aceito. Abra o link de novo."), valores: valoresDe(fd) };

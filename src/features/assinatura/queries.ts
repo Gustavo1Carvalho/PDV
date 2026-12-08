@@ -27,6 +27,10 @@ export type Mensalidade = {
   forma: string | null;
   link_pagamento?: string | null;
   comprovante_url?: string | null;
+  /** pago pelo Asaas (e não registrado à mão) */
+  paga_pelo_asaas?: boolean;
+  /** quanto entrou de fato (com multa e juros, se houver) */
+  valor_pago?: number | null;
   observacao?: string | null;
 };
 

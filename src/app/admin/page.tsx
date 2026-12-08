@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { CarregandoAdmin } from "@/features/admin/components/carregando";
-import { getPainel, type LojaPainel } from "@/features/admin/queries";
+import { AlertasAsaas } from "@/features/admin/components/asaas";
+import { getAsaasAdmin, getPainel, type LojaPainel } from "@/features/admin/queries";
 import { SeloSituacao } from "@/features/assinatura/components/selo";
 import { formatarTelefone } from "@/lib/br";
 import { capitalizar, formatDia, formatInteiro, formatMes } from "@/lib/format";
@@ -39,7 +40,7 @@ export default function AdminPage(props: PageProps<"/admin">) {
 }
 
 async function Lojas({ searchParams }: PageProps<"/admin">) {
-  const [p, params] = await Promise.all([getPainel(), searchParams]);
+  const [p, params, { alertas }] = await Promise.all([getPainel(), searchParams, getAsaasAdmin()]);
   const filtro: Filtro = typeof params.filtro === "string" && params.filtro in FILTROS ? (params.filtro as Filtro) : "todas";
   const q = typeof params.q === "string" ? params.q.trim() : "";
   const base = p.lojas.filter((l) => filtro === "todas" || cobradas(l));
@@ -67,6 +68,8 @@ async function Lojas({ searchParams }: PageProps<"/admin">) {
         }
         className="mb-0"
       />
+
+      <AlertasAsaas alertas={alertas} />
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Resumo">
         <StatCard

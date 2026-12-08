@@ -10,7 +10,21 @@ export type Database = {
   }
   "public": {
           Tables: {
-            "assinatura_historico": {
+            "asaas_eventos": {
+                  Row: {
+                    "erro": string | null,"evento": string,"id": string,"pagamento_id": string | null,"payload": NonNullable<Json>,"processado_em": string | null,"recebido_em": string,"resultado": string | null,"tentativas": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "erro"?: string | null,"evento": string,"id": string,"pagamento_id"?: string | null,"payload": NonNullable<Json>,"processado_em"?: string | null,"recebido_em"?: string,"resultado"?: string | null,"tentativas"?: number
+                  }
+                  Update: {
+                    "erro"?: string | null,"evento"?: string,"id"?: string,"pagamento_id"?: string | null,"payload"?: NonNullable<Json>,"processado_em"?: string | null,"recebido_em"?: string,"resultado"?: string | null,"tentativas"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"assinatura_historico": {
                   Row: {
                     "acao": string,"created_at": string,"detalhes": NonNullable<Json>,"feito_por": string | null,"id": number,"loja_id": string | null,"observacao": string | null,"plano_id": string | null
                   }
@@ -38,14 +52,14 @@ isOneToOne: false
                   ]
                 },"assinaturas": {
                   Row: {
-                    "bloqueada": boolean,"ciclo": Database["public"]['Enums']["ciclo_cobranca"],"ciclo_proximo": Database["public"]['Enums']["ciclo_cobranca"] | null,"cortesia_ate": string | null,"created_at": string,"desconto_centavos": number,"desconto_meses": number | null,"dia_vencimento": number,"dono_documento": string,"dono_email": string,"dono_nome": string,"dono_whatsapp": string,"liberada": boolean,"liberada_ate": string | null,"loja_id": string,"plano_id": string,"plano_proximo_id": string | null,"updated_at": string,"valor_centavos": number,"valor_personalizado": boolean,"valor_proximo_centavos": number | null,"valor_proximo_personalizado": boolean | null,"_mensal_equivalente": number | null,"_proxima_prevista": Json | null,"_proximo_vencimento": string | null
+                    "asaas_cliente_id": string | null,"bloqueada": boolean,"ciclo": Database["public"]['Enums']["ciclo_cobranca"],"ciclo_proximo": Database["public"]['Enums']["ciclo_cobranca"] | null,"cortesia_ate": string | null,"created_at": string,"desconto_centavos": number,"desconto_meses": number | null,"dia_vencimento": number,"dono_documento": string,"dono_email": string,"dono_nome": string,"dono_whatsapp": string,"liberada": boolean,"liberada_ate": string | null,"loja_id": string,"plano_id": string,"plano_proximo_id": string | null,"updated_at": string,"valor_centavos": number,"valor_personalizado": boolean,"valor_proximo_centavos": number | null,"valor_proximo_personalizado": boolean | null,"_mensal_equivalente": number | null,"_proxima_prevista": Json | null,"_proximo_vencimento": string | null
                   }
                   ComputedFields: "_mensal_equivalente" | "_proxima_prevista" | "_proximo_vencimento"
                   Insert: {
-                    "bloqueada"?: boolean,"ciclo"?: Database["public"]['Enums']["ciclo_cobranca"],"ciclo_proximo"?: Database["public"]['Enums']["ciclo_cobranca"] | null,"cortesia_ate"?: string | null,"created_at"?: string,"desconto_centavos"?: number,"desconto_meses"?: number | null,"dia_vencimento": number,"dono_documento": string,"dono_email": string,"dono_nome": string,"dono_whatsapp": string,"liberada"?: boolean,"liberada_ate"?: string | null,"loja_id": string,"plano_id": string,"plano_proximo_id"?: string | null,"updated_at"?: string,"valor_centavos": number,"valor_personalizado"?: boolean,"valor_proximo_centavos"?: number | null,"valor_proximo_personalizado"?: boolean | null
+                    "asaas_cliente_id"?: string | null,"bloqueada"?: boolean,"ciclo"?: Database["public"]['Enums']["ciclo_cobranca"],"ciclo_proximo"?: Database["public"]['Enums']["ciclo_cobranca"] | null,"cortesia_ate"?: string | null,"created_at"?: string,"desconto_centavos"?: number,"desconto_meses"?: number | null,"dia_vencimento": number,"dono_documento": string,"dono_email": string,"dono_nome": string,"dono_whatsapp": string,"liberada"?: boolean,"liberada_ate"?: string | null,"loja_id": string,"plano_id": string,"plano_proximo_id"?: string | null,"updated_at"?: string,"valor_centavos": number,"valor_personalizado"?: boolean,"valor_proximo_centavos"?: number | null,"valor_proximo_personalizado"?: boolean | null
                   }
                   Update: {
-                    "bloqueada"?: boolean,"ciclo"?: Database["public"]['Enums']["ciclo_cobranca"],"ciclo_proximo"?: Database["public"]['Enums']["ciclo_cobranca"] | null,"cortesia_ate"?: string | null,"created_at"?: string,"desconto_centavos"?: number,"desconto_meses"?: number | null,"dia_vencimento"?: number,"dono_documento"?: string,"dono_email"?: string,"dono_nome"?: string,"dono_whatsapp"?: string,"liberada"?: boolean,"liberada_ate"?: string | null,"loja_id"?: string,"plano_id"?: string,"plano_proximo_id"?: string | null,"updated_at"?: string,"valor_centavos"?: number,"valor_personalizado"?: boolean,"valor_proximo_centavos"?: number | null,"valor_proximo_personalizado"?: boolean | null
+                    "asaas_cliente_id"?: string | null,"bloqueada"?: boolean,"ciclo"?: Database["public"]['Enums']["ciclo_cobranca"],"ciclo_proximo"?: Database["public"]['Enums']["ciclo_cobranca"] | null,"cortesia_ate"?: string | null,"created_at"?: string,"desconto_centavos"?: number,"desconto_meses"?: number | null,"dia_vencimento"?: number,"dono_documento"?: string,"dono_email"?: string,"dono_nome"?: string,"dono_whatsapp"?: string,"liberada"?: boolean,"liberada_ate"?: string | null,"loja_id"?: string,"plano_id"?: string,"plano_proximo_id"?: string | null,"updated_at"?: string,"valor_centavos"?: number,"valor_personalizado"?: boolean,"valor_proximo_centavos"?: number | null,"valor_proximo_personalizado"?: boolean | null
                   }
                   Relationships: [
                     {
@@ -308,14 +322,14 @@ isOneToOne: false
                   ]
                 },"mensalidades": {
                   Row: {
-                    "asaas_id": string | null,"ciclo": Database["public"]['Enums']["ciclo_cobranca"],"comprovante_url": string | null,"created_at": string,"desconto_centavos": number,"forma_pagamento": string | null,"id": string,"link_pagamento": string | null,"loja_id": string,"observacao": string | null,"paga_em": string | null,"plano_nome": string,"registrada_por": string | null,"status": Database["public"]['Enums']["status_mensalidade"],"valor_bruto_centavos": number,"valor_centavos": number,"vencimento": string
+                    "asaas_id": string | null,"ciclo": Database["public"]['Enums']["ciclo_cobranca"],"comprovante_url": string | null,"created_at": string,"desconto_centavos": number,"forma_pagamento": string | null,"id": string,"link_pagamento": string | null,"loja_id": string,"observacao": string | null,"paga_em": string | null,"paga_pelo_asaas": boolean,"plano_nome": string,"registrada_por": string | null,"status": Database["public"]['Enums']["status_mensalidade"],"valor_bruto_centavos": number,"valor_centavos": number,"valor_pago_centavos": number | null,"vencimento": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "asaas_id"?: string | null,"ciclo": Database["public"]['Enums']["ciclo_cobranca"],"comprovante_url"?: string | null,"created_at"?: string,"desconto_centavos"?: number,"forma_pagamento"?: string | null,"id"?: string,"link_pagamento"?: string | null,"loja_id": string,"observacao"?: string | null,"paga_em"?: string | null,"plano_nome": string,"registrada_por"?: string | null,"status"?: Database["public"]['Enums']["status_mensalidade"],"valor_bruto_centavos": number,"valor_centavos": number,"vencimento": string
+                    "asaas_id"?: string | null,"ciclo": Database["public"]['Enums']["ciclo_cobranca"],"comprovante_url"?: string | null,"created_at"?: string,"desconto_centavos"?: number,"forma_pagamento"?: string | null,"id"?: string,"link_pagamento"?: string | null,"loja_id": string,"observacao"?: string | null,"paga_em"?: string | null,"paga_pelo_asaas"?: boolean,"plano_nome": string,"registrada_por"?: string | null,"status"?: Database["public"]['Enums']["status_mensalidade"],"valor_bruto_centavos": number,"valor_centavos": number,"valor_pago_centavos"?: number | null,"vencimento": string
                   }
                   Update: {
-                    "asaas_id"?: string | null,"ciclo"?: Database["public"]['Enums']["ciclo_cobranca"],"comprovante_url"?: string | null,"created_at"?: string,"desconto_centavos"?: number,"forma_pagamento"?: string | null,"id"?: string,"link_pagamento"?: string | null,"loja_id"?: string,"observacao"?: string | null,"paga_em"?: string | null,"plano_nome"?: string,"registrada_por"?: string | null,"status"?: Database["public"]['Enums']["status_mensalidade"],"valor_bruto_centavos"?: number,"valor_centavos"?: number,"vencimento"?: string
+                    "asaas_id"?: string | null,"ciclo"?: Database["public"]['Enums']["ciclo_cobranca"],"comprovante_url"?: string | null,"created_at"?: string,"desconto_centavos"?: number,"forma_pagamento"?: string | null,"id"?: string,"link_pagamento"?: string | null,"loja_id"?: string,"observacao"?: string | null,"paga_em"?: string | null,"paga_pelo_asaas"?: boolean,"plano_nome"?: string,"registrada_por"?: string | null,"status"?: Database["public"]['Enums']["status_mensalidade"],"valor_bruto_centavos"?: number,"valor_centavos"?: number,"valor_pago_centavos"?: number | null,"vencimento"?: string
                   }
                   Relationships: [
                     {
@@ -472,16 +486,42 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
-                },"saas_config": {
+                },"saas_alertas": {
                   Row: {
-                    "antecedencia_dias": number,"aviso_dias": number,"carencia_dias": number,"id": boolean,"updated_at": string,"updated_by": string | null,"whatsapp_comercial": string | null
+                    "chave": string,"created_at": string,"detalhes": NonNullable<Json>,"id": number,"loja_id": string | null,"mensagem": string,"mensalidade_id": string | null,"resolvido_em": string | null,"resolvido_por": string | null,"tipo": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "antecedencia_dias"?: number,"aviso_dias"?: number,"carencia_dias"?: number,"id"?: boolean,"updated_at"?: string,"updated_by"?: string | null,"whatsapp_comercial"?: string | null
+                    "chave": string,"created_at"?: string,"detalhes"?: NonNullable<Json>,"id"?: never,"loja_id"?: string | null,"mensagem": string,"mensalidade_id"?: string | null,"resolvido_em"?: string | null,"resolvido_por"?: string | null,"tipo": string
                   }
                   Update: {
-                    "antecedencia_dias"?: number,"aviso_dias"?: number,"carencia_dias"?: number,"id"?: boolean,"updated_at"?: string,"updated_by"?: string | null,"whatsapp_comercial"?: string | null
+                    "chave"?: string,"created_at"?: string,"detalhes"?: NonNullable<Json>,"id"?: never,"loja_id"?: string | null,"mensagem"?: string,"mensalidade_id"?: string | null,"resolvido_em"?: string | null,"resolvido_por"?: string | null,"tipo"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "saas_alertas_loja_id_fkey"
+      columns: ["loja_id"]
+isOneToOne: false
+      referencedRelation: "lojas"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "saas_alertas_mensalidade_id_fkey"
+      columns: ["mensalidade_id"]
+isOneToOne: false
+      referencedRelation: "mensalidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"saas_config": {
+                  Row: {
+                    "antecedencia_dias": number,"aviso_dias": number,"carencia_dias": number,"id": boolean,"juros_mensal_percentual": number,"multa_percentual": number,"updated_at": string,"updated_by": string | null,"whatsapp_comercial": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "antecedencia_dias"?: number,"aviso_dias"?: number,"carencia_dias"?: number,"id"?: boolean,"juros_mensal_percentual"?: number,"multa_percentual"?: number,"updated_at"?: string,"updated_by"?: string | null,"whatsapp_comercial"?: string | null
+                  }
+                  Update: {
+                    "antecedencia_dias"?: number,"aviso_dias"?: number,"carencia_dias"?: number,"id"?: boolean,"juros_mensal_percentual"?: number,"multa_percentual"?: number,"updated_at"?: string,"updated_by"?: string | null,"whatsapp_comercial"?: string | null
                   }
                   Relationships: [
                     
@@ -634,11 +674,46 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "_acrescentar_codigo":
+            "_aceitar_convite":
+{ Args: { "p_token": string,"p_user": string }; Returns: string
+                           },
+"_acrescentar_codigo":
 { Args: { "p_codigo": string,"p_produto": Omit<Database["public"]['Tables']["produtos"]['Row'], Database["public"]['Tables']["produtos"]['ComputedFields']> }; Returns: boolean
                            },
 "_ajustar_exemplos":
 { Args: { "p_loja": string,"p_manter": boolean }; Returns: undefined
+                           },
+"_alerta":
+{ Args: { "p_chave": string,"p_detalhes": Json,"p_loja": string,"p_mensagem": string,"p_mensalidade": string,"p_tipo": string }; Returns: undefined
+                           },
+"_asaas_aplicar":
+{ Args: { "p": Json }; Returns: Json
+                           },
+"_asaas_cobrancas_para_apagar":
+{ Args: { "p_loja": string }; Returns: {
+              "asaas_id": string,"mensalidade_id": string
+            }[]
+                           },
+"_asaas_concluir_evento":
+{ Args: { "p_erro": string,"p_id": string,"p_resultado": string }; Returns: undefined
+                           },
+"_asaas_dados_cliente":
+{ Args: { "p_loja": string }; Returns: Json
+                           },
+"_asaas_dados_cobranca":
+{ Args: { "p_mensalidade": string }; Returns: Json
+                           },
+"_asaas_registrar_evento":
+{ Args: { "p_evento": string,"p_id": string,"p_pagamento": string,"p_payload": Json }; Returns: boolean
+                           },
+"_asaas_salvar_cliente":
+{ Args: { "p_cliente": string,"p_loja": string }; Returns: undefined
+                           },
+"_asaas_salvar_cobranca":
+{ Args: { "p_asaas_id": string,"p_link": string,"p_mensalidade": string }; Returns: boolean
+                           },
+"_asaas_soltar_cobranca":
+{ Args: { "p_asaas_id": string,"p_mensalidade": string }; Returns: undefined
                            },
 "_brl":
 { Args: { "p": number }; Returns: string
@@ -852,6 +927,12 @@ isOneToOne: false
 "admin_acao_loja":
 { Args: { "p": Json,"p_acao": string,"p_loja": string,"p_observacao": string }; Returns: Json
                            },
+"admin_asaas":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_asaas_evento":
+{ Args: { "p_id": string }; Returns: Json
+                           },
 "admin_cadastrar_loja":
 { Args: { "p": Json }; Returns: Json
                            },
@@ -866,6 +947,9 @@ isOneToOne: false
                            },
 "admin_planos":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_resolver_alerta":
+{ Args: { "p_id": number }; Returns: undefined
                            },
 "admin_salvar_config":
 { Args: { "p": Json }; Returns: undefined
@@ -944,6 +1028,9 @@ isOneToOne: false
                            },
 "medir_tanque":
 { Args: { "p_litros": number,"p_motivo"?: string,"p_tanque": string }; Returns: Json
+                           },
+"mensalidade_para_pagar":
+{ Args: { "p_mensalidade": string }; Returns: Json
                            },
 "meu_papel":
 { Args: { "p_loja": string }; Returns: Database["public"]['Enums']["papel"]

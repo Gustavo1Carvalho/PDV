@@ -52,7 +52,7 @@ test("produtos de exemplo: etiqueta, apagar de uma vez e tela vazia com a planil
     await expect(dlg).toContainText("Os que já tiveram venda ficam na lista e só perdem a etiqueta.");
     await dlg.getByRole("button", { name: "Apagar 17 produtos" }).click();
     await expect(page.getByText("17 produtos de exemplo apagados.")).toBeVisible({ timeout: 15_000 });
-    await expect(aviso).toHaveCount(0);
+    await expect(aviso).toHaveCount(0, { timeout: 15_000 });
 
     // ── Loja vazia: planilha em destaque ────────────────────────────────
     const comece = page.getByRole("region", { name: "Comece pelos seus produtos" });

@@ -57,7 +57,7 @@ export function CadastroConvite({ token, nome }: { token: string; nome: string }
       <EmptyState
         illustration="cupom"
         title="Confira seu e-mail"
-        description={`Enviamos um link de confirmação para ${estado.mensagem}. Ao abrir, você volta para este convite e entra na loja.`}
+        description={`Sua conta já está ligada à loja. Enviamos um link de confirmação para ${estado.mensagem}: abra o link e você entra direto na loja.`}
         className="px-0"
       />
     );

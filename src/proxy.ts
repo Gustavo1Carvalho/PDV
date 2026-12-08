@@ -6,6 +6,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Tudo, menos arquivos estáticos e imagens.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml)$).*)"],
+  // Tudo, menos arquivos estáticos, imagens e os avisos do Asaas (sem login).
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/asaas/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml)$).*)"],
 };

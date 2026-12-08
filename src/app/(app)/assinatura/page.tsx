@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { MessageCircleIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
+import { PagarMensalidade } from "@/features/assinatura/components/pagar";
+import { conferirPagamento } from "@/features/assinatura/pagamento.server";
 import { SeloSituacao, SituacaoMensalidade } from "@/features/assinatura/components/selo";
 import { getMinhaAssinatura, type Mensalidade, type MinhaAssinatura } from "@/features/assinatura/queries";
 import { linkWhatsapp, type Situacao } from "@/features/assinatura/situacao";
+import { configAsaas } from "@/lib/asaas/servidor";
 import { exigirLoja, temPapel } from "@/lib/auth";
 import { diaSP, formatDia, formatInteiro } from "@/lib/format";
 import { formatBRL } from "@/lib/money";
@@ -34,7 +35,13 @@ async function Conteudo() {
       </>
     );
   }
-  const a = await getMinhaAssinatura(loja.id);
+  let a = await getMinhaAssinatura(loja.id);
+  // Pagou e fechou a tela antes de confirmar (ou o aviso do Asaas atrasou): confere agora.
+  const comCobranca = a.mensalidades.filter((m) => m.status === "aberta" && m.link_pagamento);
+  if (comCobranca.length && configAsaas()) {
+    const pagas = await Promise.all(comCobranca.map((m) => conferirPagamento(m.id).catch(() => false)));
+    if (pagas.some(Boolean)) a = await getMinhaAssinatura(loja.id);
+  }
   const hoje = diaSP();
 
   return (
@@ -138,8 +145,8 @@ function Plano({ a }: { a: MinhaAssinatura }) {
 }
 
 /**
- * Pagamento: nesta etapa, pelo WhatsApp do Balcão PDV. Na etapa 4D entram Pix
- * com QR Code, boleto e cartão direto aqui (Asaas), com o comprovante.
+ * Pagamento: Pix com QR Code, boleto e cartão pelo Asaas, direto aqui (a mais
+ * antiga em aberto primeiro). Sem o Asaas configurado, pelo WhatsApp.
  */
 function Pagar({ a, loja }: { a: MinhaAssinatura; loja: string }) {
   const abertas = a.mensalidades.filter((m) => m.status === "aberta").sort((x, y) => x.vencimento.localeCompare(y.vencimento));
@@ -147,26 +154,12 @@ function Pagar({ a, loja }: { a: MinhaAssinatura; loja: string }) {
   const m = abertas[0];
   const zap = linkWhatsapp(a.whatsapp, `Olá! Quero pagar a mensalidade da ${loja} no Balcão PDV: ${formatBRL(m.valor)}, vencimento ${formatDia(m.vencimento)}.`);
   return (
-    <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-5 shadow-card" aria-label="Pagar">
-      <div className="flex flex-col gap-0.5">
-        <h2 className="font-medium">
-          Mensalidade em aberto: <span className="num">{formatBRL(m.valor)}</span>
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Vencimento {formatDia(m.vencimento)}
-          {abertas.length > 1 && ` · mais ${abertas.length - 1} em aberto`}. Fale com o Balcão PDV para pagar por Pix, boleto ou cartão.
-        </p>
-      </div>
-      {zap ? (
-        <Button asChild>
-          <a href={zap} target="_blank" rel="noopener noreferrer">
-            <MessageCircleIcon /> Pagar pelo WhatsApp
-          </a>
-        </Button>
-      ) : (
-        <p className="text-sm text-muted-foreground">O contato para pagamento aparece aqui em breve.</p>
-      )}
-    </section>
+    <PagarMensalidade
+      mensalidade={{ id: m.id, valor: m.valor, vencimento: m.vencimento }}
+      outrasAbertas={abertas.length - 1}
+      online={configAsaas() !== null}
+      whatsapp={zap}
+    />
   );
 }
 

@@ -72,6 +72,8 @@ export type LojaAdmin = {
   dono_entrou: boolean;
   link_dono: { expira_em: string; criado_em: string } | null;
   mensalidades: Mensalidade[];
+  /** alertas do Asaas em aberto desta loja (estorno, pagamento duplicado…) */
+  alertas: { id: number; tipo: string; mensagem: string; em: string }[];
   historico: HistoricoItem[];
 };
 
@@ -111,4 +113,28 @@ export async function getPlanosAdmin(): Promise<PlanosAdmin> {
   const { data, error } = await supabase.rpc("admin_planos");
   if (error || !data) throw new Error(`Não foi possível carregar os planos: ${error?.message}`);
   return data as unknown as PlanosAdmin;
+}
+
+// ── Asaas ────────────────────────────────────────────────────────────────────
+export type AlertaAsaas = { id: number; tipo: string; mensagem: string; detalhes: Record<string, unknown>; em: string; loja_id: string | null; loja: string | null };
+export type AvisoAsaas = {
+  id: string;
+  evento: string;
+  pagamento_id: string | null;
+  recebido_em: string;
+  processado_em: string | null;
+  resultado: string | null;
+  erro: string | null;
+  tentativas: number;
+  loja: string | null;
+};
+export type AsaasAdmin = { config: { multa: number; juros: number }; alertas: AlertaAsaas[]; eventos: AvisoAsaas[] };
+
+/** Multa e juros, alertas em aberto (estorno, pagamento duplicado…) e os últimos avisos do Asaas. */
+export async function getAsaasAdmin(): Promise<AsaasAdmin> {
+  await exigirAdminSaas();
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_asaas");
+  if (error || !data) throw new Error(`Não foi possível carregar o Asaas: ${error?.message}`);
+  return data as unknown as AsaasAdmin;
 }

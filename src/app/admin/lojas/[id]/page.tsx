@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { CarregandoAdmin } from "@/features/admin/components/carregando";
 import { BotaoAcao, BotaoNovoLink, type ContextoAcao } from "@/features/admin/components/acoes-loja";
 import { getLojaAdmin, getPlanosAdmin, type HistoricoItem, type LojaAdmin } from "@/features/admin/queries";
+import { AlertasAsaas } from "@/features/admin/components/asaas";
 import { SeloSituacao, SituacaoMensalidade } from "@/features/assinatura/components/selo";
 import { formatarDocumento, formatarTelefone } from "@/lib/br";
 import { diaSP, formatData, formatDataHora, formatDia, formatInteiro } from "@/lib/format";
@@ -71,6 +72,7 @@ async function Loja({ params }: PageProps<"/admin/lojas/[id]">) {
             <Assinatura d={d} ctx={ctx} />
             <Dono d={d} ctx={ctx} />
           </div>
+          <AlertasAsaas alertas={d.alertas} mostrarLoja={false} />
           <Mensalidades d={d} ctx={ctx} hoje={hoje} />
         </>
       )}
@@ -239,10 +241,18 @@ function Mensalidades({ d, ctx, hoje }: { d: LojaAdmin; ctx: ContextoAcao; hoje:
                   <td className="py-2 text-muted-foreground">
                     {m.plano} · {m.ciclo}
                     {m.observacao && <span className="block text-xs">{m.observacao}</span>}
+                    {m.status === "aberta" && m.link_pagamento && (
+                      <a href={m.link_pagamento} target="_blank" rel="noopener noreferrer" className="block text-xs underline underline-offset-4">
+                        Cobrança no Asaas
+                      </a>
+                    )}
                   </td>
                   <td className="num py-2 text-right">
                     {formatBRL(m.valor)}
                     {m.desconto > 0 && <span className="block text-xs text-muted-foreground">desconto {formatBRL(m.desconto)}</span>}
+                    {m.valor_pago != null && m.valor_pago !== m.valor && (
+                      <span className="block text-xs text-muted-foreground">pago {formatBRL(m.valor_pago)} (com multa e juros)</span>
+                    )}
                   </td>
                   <td className="py-2 text-right">
                     <SituacaoMensalidade m={m} hoje={hoje} />
@@ -285,6 +295,10 @@ const ACAO_NOME: Record<string, string> = {
   dono: "Dados do dono mudados",
   registrar_pagamento: "Pagamento registrado",
   cancelar_mensalidade: "Mensalidade cancelada",
+  pagamento_asaas: "Pagamento recebido pelo Asaas",
+  estorno_asaas: "Pagamento estornado no Asaas",
+  contestacao_asaas: "Contestação no cartão",
+  pagamento_desfeito: "Pagamento desfeito no Asaas",
 };
 
 /** Resumo legível dos detalhes de cada ação. */
@@ -313,6 +327,10 @@ function detalhe(h: HistoricoItem): string | null {
       return `dia ${x.antes} → dia ${x.dia}`;
     case "registrar_pagamento":
     case "cancelar_mensalidade":
+    case "pagamento_asaas":
+    case "estorno_asaas":
+    case "contestacao_asaas":
+    case "pagamento_desfeito":
       return x.vencimento ? `vencimento ${formatDia(String(x.vencimento))}, ${brl(x.valor)}${x.forma ? ` (${x.forma})` : ""}` : null;
     default:
       return null;
