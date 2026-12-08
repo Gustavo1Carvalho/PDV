@@ -9,7 +9,7 @@ import { ESTADO_INICIAL } from "@/lib/forms";
 import { cn } from "@/lib/utils";
 import { salvarConfigLoja } from "../actions";
 
-type Config = { nome: string; cnpj: string | null; telefone: string | null; descontoMax: number; vendaSemEstoque: "avisar" | "bloquear" };
+type Config = { nome: string; cnpj: string | null; telefone: string | null; descontoMax: number; vendaSemEstoque: "avisar" | "bloquear"; chavePix: string | null };
 
 const OPCOES_ESTOQUE = [
   { v: "avisar", titulo: "Avisar e vender", texto: "O estoque pode ficar negativo; a tela avisa. Bom quando a contagem ainda não está em dia." },
@@ -48,6 +48,22 @@ export function ConfigLoja({ inicial, podeEditar }: { inicial: Config; podeEdita
           </Field>
           <Field id="loja-telefone" label="Telefone" opcional erro={c.telefone} dica="Sai no cupom.">
             <Input {...ariaCampo("loja-telefone", c.telefone, "Sai no cupom.")} name="telefone" value={telefone} onChange={(e) => setTelefone(formatarTelefone(e.target.value))} inputMode="tel" />
+          </Field>
+          <Field
+            id="loja-chavePix"
+            label="Chave Pix"
+            opcional
+            erro={c.chavePix}
+            dica="CPF/CNPJ, e-mail, celular ou chave aleatória. Entra na mensagem de cobrança do fiado pelo WhatsApp."
+            className="sm:col-span-2"
+          >
+            <Input
+              {...ariaCampo("loja-chavePix", c.chavePix, "CPF/CNPJ, e-mail, celular ou chave aleatória. Entra na mensagem de cobrança do fiado pelo WhatsApp.")}
+              name="chavePix"
+              defaultValue={estado.valores?.chavePix ?? inicial.chavePix ?? ""}
+              maxLength={140}
+              autoComplete="off"
+            />
           </Field>
         </div>
 

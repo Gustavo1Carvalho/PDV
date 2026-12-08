@@ -10,6 +10,7 @@ import type { FiltrosClientes, SituacaoCliente } from "../queries";
 const SITUACOES: { id: SituacaoCliente; rotulo: string }[] = [
   { id: "ativos", rotulo: "Ativos" },
   { id: "devendo", rotulo: "Devendo" },
+  { id: "atrasados", rotulo: "30+ dias sem pagar" },
   { id: "inativos", rotulo: "Inativos" },
 ];
 

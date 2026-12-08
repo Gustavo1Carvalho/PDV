@@ -48,7 +48,7 @@ export default function ConfiguracoesPage() {
 
 async function dadosLoja(lojaId: string) {
   const supabase = await createClient();
-  const { data } = await supabase.from("lojas").select("nome, cnpj, telefone, desconto_max_operador, venda_sem_estoque").eq("id", lojaId).single();
+  const { data } = await supabase.from("lojas").select("nome, cnpj, telefone, desconto_max_operador, venda_sem_estoque, chave_pix").eq("id", lojaId).single();
   return data;
 }
 
@@ -59,7 +59,7 @@ async function Loja() {
   return (
     <Secao titulo="Loja" descricao="Dados que saem no cupom e as regras de venda.">
       <ConfigLoja
-        inicial={{ nome: d.nome, cnpj: d.cnpj, telefone: d.telefone, descontoMax: Number(d.desconto_max_operador), vendaSemEstoque: d.venda_sem_estoque }}
+        inicial={{ nome: d.nome, cnpj: d.cnpj, telefone: d.telefone, descontoMax: Number(d.desconto_max_operador), vendaSemEstoque: d.venda_sem_estoque, chavePix: d.chave_pix }}
         podeEditar={loja.papel === "dono"}
       />
     </Secao>

@@ -6,14 +6,16 @@ import { ArrowLeftIcon, NotebookPenIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/shared/stat-card";
+import { DIAS_ATRASO_FIADO } from "@/features/clientes/cobranca";
 import { EditarCliente } from "@/features/clientes/components/cliente-form";
+import { CobrarWhatsapp } from "@/features/clientes/components/cobrar";
 import { Estornar } from "@/features/clientes/components/estornar";
 import { Receber } from "@/features/clientes/components/receber";
 import type { LancamentoExtrato } from "@/features/clientes/extrato";
-import { getCaixasAbertos, getCliente, getExtrato, getMeuCaixaAberto } from "@/features/clientes/queries";
+import { getCaixasAbertos, getChavePix, getCliente, getExtrato, getFiadoCliente, getMeuCaixaAberto } from "@/features/clientes/queries";
 import { exigirLoja, temPapel } from "@/lib/auth";
 import { formatarDocumento, formatarTelefone } from "@/lib/br";
-import { formatDiaHora } from "@/lib/format";
+import { formatDia, formatDiaHora } from "@/lib/format";
 import { formatBRL } from "@/lib/money";
 import { FORMA_NOME } from "@/lib/pagamentos";
 import { cn } from "@/lib/utils";
@@ -38,7 +40,14 @@ async function Conta({ params }: Pick<PageProps<"/clientes/[id]">, "params">) {
   const gerente = temPapel(loja.papel, "gerente");
   const cliente = await getCliente(id, loja.id);
   if (!cliente) notFound();
-  const [extrato, meuCaixa, abertos] = await Promise.all([getExtrato(id), getMeuCaixaAberto(loja.id, usuario.id), getCaixasAbertos(loja.id)]);
+  const [extrato, meuCaixa, abertos, fiado, chavePix] = await Promise.all([
+    getExtrato(id),
+    getMeuCaixaAberto(loja.id, usuario.id),
+    getCaixasAbertos(loja.id),
+    getFiadoCliente(id),
+    getChavePix(loja.id),
+  ]);
+  const atrasado = extrato.saldo > 0 && (fiado.diasSemPagar ?? 0) >= DIAS_ATRASO_FIADO;
 
   // Estorno: só com o caixa do recebimento ainda aberto; operador, só do próprio caixa.
   const estornavel = (l: LancamentoExtrato) =>
@@ -66,6 +75,7 @@ async function Conta({ params }: Pick<PageProps<"/clientes/[id]">, "params">) {
           </div>
           <div className="flex flex-wrap gap-2">
             <EditarCliente cliente={cliente} gerente={gerente} />
+            <CobrarWhatsapp cliente={{ nome: cliente.nome, telefone: cliente.telefone, saldo: extrato.saldo }} loja={loja.nome} chavePix={chavePix} />
             <Receber cliente={{ id: cliente.id, nome: cliente.nome }} saldo={extrato.saldo} meuCaixa={meuCaixa} />
           </div>
         </div>
@@ -75,7 +85,20 @@ async function Conta({ params }: Pick<PageProps<"/clientes/[id]">, "params">) {
         <StatCard
           label={extrato.saldo < 0 ? "Crédito do cliente" : "Em aberto"}
           value={formatBRL(Math.abs(extrato.saldo))}
-          hint={acimaDoLimite ? <span className="font-medium text-warning">acima do limite</span> : extrato.saldo === 0 ? <span>conta em dia</span> : undefined}
+          hint={
+            extrato.saldo === 0 ? (
+              <span>conta em dia</span>
+            ) : extrato.saldo > 0 ? (
+              <span className="flex flex-col">
+                {fiado.diasSemPagar != null && fiado.semPagarDesde && (
+                  <span className={cn(atrasado && "w-fit rounded-md bg-warning-soft px-1.5 font-medium text-warning")}>
+                    {fiado.diasSemPagar === 0 ? "sem pagar desde hoje" : `${fiado.diasSemPagar} ${fiado.diasSemPagar === 1 ? "dia" : "dias"} sem pagar (desde ${formatDia(fiado.semPagarDesde)})`}
+                  </span>
+                )}
+                {acimaDoLimite && <span className="font-medium text-warning">acima do limite</span>}
+              </span>
+            ) : undefined
+          }
           className="col-span-2 lg:col-span-1"
         />
         <StatCard

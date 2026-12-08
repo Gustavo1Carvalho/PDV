@@ -39,17 +39,23 @@ export type PainelHoje = {
   recebido_hoje: { quantidade: number; total: number };
   /** tudo o que os clientes devem (não só hoje); null para o operador */
   a_prazo: { total: number; clientes: number } | null;
+  /** clientes há 30+ dias sem pagar (gerente/dono); null para o operador */
+  fiado_atrasado: { total: number; clientes: number } | null;
   ja_vendeu: boolean;
 };
 
 /** Resumo de hoje calculado no banco (fuso de São Paulo). */
-export async function getPainelHoje(lojaId: string): Promise<PainelHoje> {
+export async function getPainelHoje(lojaId: string, gerente: boolean): Promise<PainelHoje> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("painel_hoje", { p_loja: lojaId });
+  const [{ data, error }, atrasado] = await Promise.all([
+    supabase.rpc("painel_hoje", { p_loja: lojaId }),
+    gerente ? supabase.rpc("fiado_atrasado", { p_loja: lojaId }) : Promise.resolve({ data: null }),
+  ]);
   if (error || !data) throw new Error(`Não foi possível carregar o resumo de hoje: ${error?.message}`);
-  const p = data as unknown as PainelHoje;
+  const p = data as unknown as Omit<PainelHoje, "fiado_atrasado">;
   return {
     ...p,
+    fiado_atrasado: (atrasado.data as PainelHoje["fiado_atrasado"]) ?? null,
     combustiveis: p.combustiveis.map((c) => ({ ...c, litros: Number(c.litros) })),
     caixas_hoje: p.caixas_hoje.map((c) => ({ ...c, operador: c.operador ? nomeProprio(c.operador) : "—" })),
   };

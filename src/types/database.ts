@@ -274,14 +274,14 @@ isOneToOne: false
                   ]
                 },"lojas": {
                   Row: {
-                    "balanca_digitos_codigo": number,"balanca_digitos_valor": number,"balanca_prefixo": string,"balanca_tipo": string,"cnpj": string | null,"created_at": string,"criada_por": string | null,"demo": boolean,"desconto_max_operador": number,"id": string,"nome": string,"segmento": Database["public"]['Enums']["segmento"],"telefone": string | null,"updated_at": string,"venda_sem_estoque": Database["public"]['Enums']["politica_estoque"]
+                    "balanca_digitos_codigo": number,"balanca_digitos_valor": number,"balanca_prefixo": string,"balanca_tipo": string,"chave_pix": string | null,"cnpj": string | null,"created_at": string,"criada_por": string | null,"demo": boolean,"desconto_max_operador": number,"id": string,"nome": string,"segmento": Database["public"]['Enums']["segmento"],"telefone": string | null,"updated_at": string,"venda_sem_estoque": Database["public"]['Enums']["politica_estoque"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "balanca_digitos_codigo"?: number,"balanca_digitos_valor"?: number,"balanca_prefixo"?: string,"balanca_tipo"?: string,"cnpj"?: string | null,"created_at"?: string,"criada_por"?: string | null,"demo"?: boolean,"desconto_max_operador"?: number,"id"?: string,"nome": string,"segmento": Database["public"]['Enums']["segmento"],"telefone"?: string | null,"updated_at"?: string,"venda_sem_estoque"?: Database["public"]['Enums']["politica_estoque"]
+                    "balanca_digitos_codigo"?: number,"balanca_digitos_valor"?: number,"balanca_prefixo"?: string,"balanca_tipo"?: string,"chave_pix"?: string | null,"cnpj"?: string | null,"created_at"?: string,"criada_por"?: string | null,"demo"?: boolean,"desconto_max_operador"?: number,"id"?: string,"nome": string,"segmento": Database["public"]['Enums']["segmento"],"telefone"?: string | null,"updated_at"?: string,"venda_sem_estoque"?: Database["public"]['Enums']["politica_estoque"]
                   }
                   Update: {
-                    "balanca_digitos_codigo"?: number,"balanca_digitos_valor"?: number,"balanca_prefixo"?: string,"balanca_tipo"?: string,"cnpj"?: string | null,"created_at"?: string,"criada_por"?: string | null,"demo"?: boolean,"desconto_max_operador"?: number,"id"?: string,"nome"?: string,"segmento"?: Database["public"]['Enums']["segmento"],"telefone"?: string | null,"updated_at"?: string,"venda_sem_estoque"?: Database["public"]['Enums']["politica_estoque"]
+                    "balanca_digitos_codigo"?: number,"balanca_digitos_valor"?: number,"balanca_prefixo"?: string,"balanca_tipo"?: string,"chave_pix"?: string | null,"cnpj"?: string | null,"created_at"?: string,"criada_por"?: string | null,"demo"?: boolean,"desconto_max_operador"?: number,"id"?: string,"nome"?: string,"segmento"?: Database["public"]['Enums']["segmento"],"telefone"?: string | null,"updated_at"?: string,"venda_sem_estoque"?: Database["public"]['Enums']["politica_estoque"]
                   }
                   Relationships: [
                     
@@ -688,6 +688,7 @@ isOneToOne: false
 "balanca_digitos_valor": number,
 "balanca_prefixo": string,
 "balanca_tipo": string,
+"chave_pix": string | null,
 "cnpj": string | null,
 "created_at": string,
 "criada_por": string | null,
@@ -708,6 +709,11 @@ isOneToOne: false
       } },
 "_exigir_saas_admin":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"_fiado_clientes":
+{ Args: { "p_loja": string }; Returns: {
+              "cliente_id": string,"desde": string,"dias": number,"saldo": number,"ultima_compra": string,"ultimo_pagamento": string
+            }[]
                            },
 "_gerar_mensalidades":
 { Args: { "p_loja"?: string }; Returns: number
@@ -911,6 +917,12 @@ isOneToOne: false
                            },
 "fechar_caixa":
 { Args: { "p_caixa": string,"p_contado_centavos": number,"p_deixado_centavos"?: number,"p_observacao"?: string }; Returns: Json
+                           },
+"fiado_atrasado":
+{ Args: { "p_loja": string }; Returns: Json
+                           },
+"fiado_cliente":
+{ Args: { "p_cliente": string }; Returns: Json
                            },
 "finalizar_venda":
 { Args: { "p_venda": Json }; Returns: Json

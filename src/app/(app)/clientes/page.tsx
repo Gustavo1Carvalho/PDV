@@ -9,9 +9,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PageHeader } from "@/components/layout/page-header";
 import { Money } from "@/components/shared/money";
 import { StatCard } from "@/components/shared/stat-card";
+import { DIAS_ATRASO_FIADO } from "@/features/clientes/cobranca";
 import { NovoCliente } from "@/features/clientes/components/cliente-form";
+import { CobrarWhatsapp } from "@/features/clientes/components/cobrar";
 import { FiltrosClientes } from "@/features/clientes/components/filtros";
-import { CLIENTES_POR_PAGINA, lerFiltrosClientes, listarClientes, type FiltrosClientes as Filtros, type LinhaCliente } from "@/features/clientes/queries";
+import { CLIENTES_POR_PAGINA, getChavePix, lerFiltrosClientes, listarClientes, type FiltrosClientes as Filtros, type LinhaCliente } from "@/features/clientes/queries";
 import { exigirLoja, temPapel } from "@/lib/auth";
 import { formatarDocumento, formatarTelefone } from "@/lib/br";
 import { formatData, formatInteiro } from "@/lib/format";
@@ -34,7 +36,7 @@ async function Clientes({ searchParams }: Pick<PageProps<"/clientes">, "searchPa
   const [{ loja }, params] = await Promise.all([exigirLoja(), searchParams]);
   const gerente = temPapel(loja.papel, "gerente");
   const filtros = lerFiltrosClientes(params);
-  const lista = await listarClientes(loja.id, filtros);
+  const [lista, chavePix] = await Promise.all([listarClientes(loja.id, filtros), getChavePix(loja.id)]);
   const filtrado = !!filtros.busca || filtros.situacao !== "ativos";
 
   return (
@@ -47,7 +49,17 @@ async function Clientes({ searchParams }: Pick<PageProps<"/clientes">, "searchPa
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <StatCard label="A receber" value={formatBRL(lista.total_aberto)} hint={<span>{filtrado ? "neste filtro" : "tudo o que os clientes devem"}</span>} className="col-span-2 lg:col-span-1" />
-        <StatCard label="Clientes devendo" value={formatInteiro(lista.devendo)} />
+        <StatCard
+          label="Clientes devendo"
+          value={formatInteiro(lista.devendo)}
+          hint={
+            lista.atrasados > 0 ? (
+              <Link href="/clientes?situacao=atrasados" className="font-medium text-warning underline-offset-4 hover:underline">
+                {formatInteiro(lista.atrasados)} há {DIAS_ATRASO_FIADO}+ dias sem pagar
+              </Link>
+            ) : undefined
+          }
+        />
         <StatCard label={filtros.situacao === "inativos" ? "Clientes inativos" : "Clientes"} value={formatInteiro(lista.clientes)} />
       </div>
 
@@ -60,12 +72,15 @@ async function Clientes({ searchParams }: Pick<PageProps<"/clientes">, "searchPa
                 <TableHead className="hidden md:table-cell">Telefone</TableHead>
                 <TableHead className="hidden lg:table-cell">Última compra a prazo</TableHead>
                 <TableHead className="hidden sm:table-cell text-right">Limite</TableHead>
-                <TableHead className="pr-5 text-right">Em aberto</TableHead>
+                <TableHead className="text-right">Em aberto</TableHead>
+                <TableHead className="w-28 pr-5">
+                  <span className="sr-only">Cobrar</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {lista.linhas.map((c) => (
-                <Linha key={c.id} c={c} />
+                <Linha key={c.id} c={c} loja={loja.nome} chavePix={chavePix} />
               ))}
             </TableBody>
           </Table>
@@ -97,7 +112,15 @@ async function Clientes({ searchParams }: Pick<PageProps<"/clientes">, "searchPa
         <div className="flex flex-col items-center gap-2 rounded-2xl border bg-card px-6 py-12 text-center shadow-card">
           <UsersIcon className="size-8 text-muted-foreground" />
           <p className="font-medium">
-            {filtros.busca ? "Nenhum cliente encontrado" : filtros.situacao === "devendo" ? "Ninguém devendo" : filtros.situacao === "inativos" ? "Nenhum cliente inativo" : "Nenhum cliente ainda"}
+            {filtros.busca
+              ? "Nenhum cliente encontrado"
+              : filtros.situacao === "devendo"
+                ? "Ninguém devendo"
+                : filtros.situacao === "atrasados"
+                  ? `Ninguém há ${DIAS_ATRASO_FIADO}+ dias sem pagar`
+                  : filtros.situacao === "inativos"
+                    ? "Nenhum cliente inativo"
+                    : "Nenhum cliente ainda"}
           </p>
           <p className="text-sm text-muted-foreground">
             {filtros.busca ? "Confira o nome, telefone ou CPF/CNPJ." : filtros.situacao === "ativos" ? "Cadastre aqui ou na tela de venda." : "Tudo em dia."}
@@ -108,7 +131,8 @@ async function Clientes({ searchParams }: Pick<PageProps<"/clientes">, "searchPa
   );
 }
 
-function Linha({ c }: { c: LinhaCliente }) {
+function Linha({ c, loja, chavePix }: { c: LinhaCliente; loja: string; chavePix: string | null }) {
+  const atrasado = c.saldo > 0 && (c.dias_sem_pagar ?? 0) >= DIAS_ATRASO_FIADO;
   return (
     <TableRow className={cn("relative", !c.ativo && "text-muted-foreground")}>
       <TableCell className="pl-5">
@@ -129,10 +153,11 @@ function Linha({ c }: { c: LinhaCliente }) {
       <TableCell className="num hidden md:table-cell">{c.telefone ? formatarTelefone(c.telefone) : "—"}</TableCell>
       <TableCell className="num hidden lg:table-cell">{c.ultima_compra ? formatData(c.ultima_compra) : "—"}</TableCell>
       <TableCell className="num hidden sm:table-cell text-right text-muted-foreground">{c.limite == null ? "—" : formatBRL(c.limite)}</TableCell>
-      <TableCell className="pr-5 text-right">
+      <TableCell className="text-right">
         {c.saldo > 0 ? (
           <span className="flex flex-col items-end">
             <Money value={c.saldo} className="font-medium" />
+            {atrasado && <span className="rounded-md bg-warning-soft px-1.5 text-xs font-medium text-warning">{c.dias_sem_pagar} dias sem pagar</span>}
             {c.limite != null && c.saldo > c.limite && <span className="text-xs font-medium text-warning">acima do limite</span>}
           </span>
         ) : c.saldo < 0 ? (
@@ -140,6 +165,10 @@ function Linha({ c }: { c: LinhaCliente }) {
         ) : (
           <span className="text-muted-foreground">—</span>
         )}
+      </TableCell>
+      <TableCell className="pr-5">
+        {/* acima do link que cobre a linha toda */}
+        <CobrarWhatsapp cliente={c} loja={loja} chavePix={chavePix} compacto className="relative z-10" />
       </TableCell>
     </TableRow>
   );

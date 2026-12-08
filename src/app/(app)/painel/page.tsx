@@ -10,7 +10,7 @@ import { Delta } from "@/components/shared/delta";
 import { Money } from "@/components/shared/money";
 import { StatCard } from "@/components/shared/stat-card";
 import { getPainelHoje, type PainelHoje } from "@/features/painel/queries";
-import { exigirLoja, type LojaDoUsuario } from "@/lib/auth";
+import { exigirLoja, temPapel, type LojaDoUsuario } from "@/lib/auth";
 import { formatDiaHora, formatHora, formatInteiro } from "@/lib/format";
 import { formatBRL } from "@/lib/money";
 import { FORMA_NOME, FORMAS } from "@/lib/pagamentos";
@@ -33,7 +33,7 @@ export default function PainelPage({ searchParams }: PageProps<"/painel">) {
 
 async function Painel({ searchParams }: Pick<PageProps<"/painel">, "searchParams">) {
   const [{ loja, nome }, params] = await Promise.all([exigirLoja(), searchParams]);
-  const hoje = await getPainelHoje(loja.id);
+  const hoje = await getPainelHoje(loja.id, temPapel(loja.papel, "gerente"));
   const primeiroNome = nome.split(" ")[0];
 
   return (
@@ -52,7 +52,7 @@ async function Painel({ searchParams }: Pick<PageProps<"/painel">, "searchParams
  * fiado recebido hoje e, na distribuidora, as entregas de hoje.
  */
 function Contas({ hoje, distribuidora }: { hoje: PainelHoje; distribuidora: boolean }) {
-  const { a_prazo: aPrazo, recebido_hoje: recebido, entregas } = hoje;
+  const { a_prazo: aPrazo, recebido_hoje: recebido, entregas, fiado_atrasado: atrasado } = hoje;
   const mostrarRecebido = !aPrazo && recebido.total > 0;
   if (!aPrazo && !distribuidora && !mostrarRecebido) return null;
   const qtd = (n: number, um: string, varios: string) => `${formatInteiro(n)} ${n === 1 ? um : varios}`;
@@ -71,6 +71,20 @@ function Contas({ hoje, distribuidora }: { hoje: PainelHoje; distribuidora: bool
               </span>
             }
             className="h-full transition-colors hover:border-foreground/20"
+          />
+        </Link>
+      )}
+      {atrasado && atrasado.clientes > 0 && (
+        <Link
+          href="/clientes?situacao=atrasados"
+          className="rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+          aria-label={`${atrasado.clientes} ${atrasado.clientes === 1 ? "cliente" : "clientes"} há 30 dias ou mais sem pagar, ${formatBRL(atrasado.total)}. Ver e cobrar`}
+        >
+          <StatCard
+            label="30+ dias sem pagar"
+            value={formatBRL(atrasado.total)}
+            hint={<span className="font-medium text-warning">{qtd(atrasado.clientes, "cliente para cobrar", "clientes para cobrar")}</span>}
+            className="h-full border-warning/40 transition-colors hover:border-warning"
           />
         </Link>
       )}

@@ -5,6 +5,7 @@
 import { totalItem, type Centavos } from "@/lib/money";
 import { isFracionavel, MIL } from "@/lib/quantity";
 import type { FormaPagamento } from "@/lib/pagamentos";
+import { novoUuid } from "@/lib/uuid";
 import type { Papel, ProdutoVenda } from "./tipos";
 
 export type Linha = {
@@ -45,7 +46,7 @@ export const VENDA_VAZIA: EstadoVenda = {
   entrega: { ativa: false, taxa: 0, endereco: "" },
 };
 
-const novaChave = () => crypto.randomUUID();
+const novaChave = () => novoUuid();
 
 export function precoLinha(l: Linha): Centavos {
   return l.modo === "CX" && l.precoCaixa !== null ? l.precoCaixa : l.preco;

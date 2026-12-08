@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BigTotal } from "@/components/pdv/big-total";
 import { CartLine, precoEfetivo, type CartItem } from "@/components/pdv/cart-line";
+import { novoUuid } from "@/lib/uuid";
 import { FuelButton } from "@/components/pdv/fuel-button";
 import { PaymentMethods, type FormaPagamento } from "@/components/pdv/payment-methods";
 import { ProductTile } from "@/components/pdv/product-tile";
@@ -103,7 +104,7 @@ export function MiniPdv() {
     setItens((atual) => {
       const existente = atual.find((i) => i.id === p.id && i.modo !== "CX");
       if (existente) return atual.map((i) => (i === existente ? { ...i, quantidade: i.quantidade + passo } : i));
-      return [{ uid: crypto.randomUUID(), id: p.id, nome: p.nome, unidade: p.unidade, preco: p.preco, quantidade: passo, caixa: p.caixa, modo: "UN" }, ...atual];
+      return [{ uid: novoUuid(), id: p.id, nome: p.nome, unidade: p.unidade, preco: p.preco, quantidade: passo, caixa: p.caixa, modo: "UN" }, ...atual];
     });
   }
 
@@ -118,7 +119,7 @@ export function MiniPdv() {
     if (!comb || litrosCalc <= 0) return;
     setItens((atual) => [
       {
-        uid: crypto.randomUUID(),
+        uid: novoUuid(),
         id: comb.id,
         nome: comb.nome,
         detalhe: `bico ${bico} · ${{ ana: "Ana", joao: "João", marcos: "Marcos" }[frentista]}`,

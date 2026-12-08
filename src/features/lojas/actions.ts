@@ -35,6 +35,7 @@ export async function salvarConfigLoja(_: EstadoForm, fd: FormData): Promise<Est
       telefone: d.telefone ?? null,
       desconto_max_operador: d.descontoMax / 100,
       venda_sem_estoque: d.vendaSemEstoque,
+      chave_pix: d.chavePix ?? null,
     })
     .eq("id", loja.id)
     .select("id");

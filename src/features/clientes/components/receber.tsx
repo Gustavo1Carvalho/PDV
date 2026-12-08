@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { PaymentMethods } from "@/components/pdv/payment-methods";
 import { CurrencyInput } from "@/components/shared/currency-input";
 import { FormAlert } from "@/components/shared/form";
+import { novoUuid } from "@/lib/uuid";
 import { comprovanteTexto, type ComprovanteRecebimento } from "@/features/venda/cupom";
 import { COLUNAS, imprimirCupom, useConfigImpressora } from "@/features/venda/impressora";
 import { formatBRL } from "@/lib/money";
@@ -40,7 +41,7 @@ export function Receber(props: Props) {
 
 function Formulario({ cliente, saldo, meuCaixa, onClose }: Props & { onClose: () => void }) {
   // Uma chave por recebimento: se a internet cair e tentar de novo, não lança em dobro.
-  const [chave] = useState(() => crypto.randomUUID());
+  const [chave] = useState(() => novoUuid());
   const [forma, setForma] = useState<Exclude<FormaPagamento, "prazo"> | null>(null);
   const [valor, setValor] = useState(saldo);
   const [recebido, setRecebido] = useState(0);

@@ -3,7 +3,7 @@ import { comSaldo, type LancamentoExtrato, type LinhaExtratoBanco } from "./extr
 import { createClient } from "@/lib/supabase/server";
 
 // ── Filtros (vêm da URL) ─────────────────────────────────────────────────────
-export type SituacaoCliente = "ativos" | "devendo" | "inativos";
+export type SituacaoCliente = "ativos" | "devendo" | "atrasados" | "inativos";
 export type FiltrosClientes = { busca: string; situacao: SituacaoCliente; pagina: number };
 
 const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -13,7 +13,7 @@ export function lerFiltrosClientes(params: Record<string, string | string[] | un
   const pagina = Number(um(params.pagina) ?? 0);
   return {
     busca: (um(params.busca) ?? "").trim().slice(0, 60),
-    situacao: situacao === "devendo" || situacao === "inativos" ? situacao : "ativos",
+    situacao: situacao === "devendo" || situacao === "atrasados" || situacao === "inativos" ? situacao : "ativos",
     pagina: Number.isInteger(pagina) && pagina > 0 ? Math.min(pagina, 1000) : 0,
   };
 }
@@ -34,8 +34,11 @@ export type LinhaCliente = {
   saldo: number;
   ultima_compra: string | null;
   ultimo_pagamento: string | null;
+  /** com saldo: desde quando está sem pagar (AAAA-MM-DD) e há quantos dias */
+  sem_pagar_desde: string | null;
+  dias_sem_pagar: number | null;
 };
-export type ListaClientes = { clientes: number; devendo: number; total_aberto: number; tem_mais: boolean; linhas: LinhaCliente[] };
+export type ListaClientes = { clientes: number; devendo: number; atrasados: number; total_aberto: number; tem_mais: boolean; linhas: LinhaCliente[] };
 
 export async function listarClientes(lojaId: string, f: FiltrosClientes, limite = CLIENTES_POR_PAGINA): Promise<ListaClientes> {
   const supabase = await createClient();
@@ -93,6 +96,21 @@ export async function getExtrato(clienteId: string): Promise<Extrato> {
   if (error || !data) throw new Error(`Não foi possível carregar o extrato: ${error?.message}`);
   const e = data as unknown as { saldo: number; comprado: number; pago: number; linhas: LinhaExtratoBanco[] };
   return { saldo: e.saldo, comprado: e.comprado, pago: e.pago, linhas: comSaldo(e.saldo, e.linhas) };
+}
+
+/** Há quanto tempo o cliente está sem pagar (com saldo). */
+export async function getFiadoCliente(clienteId: string): Promise<{ semPagarDesde: string | null; diasSemPagar: number | null }> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("fiado_cliente", { p_cliente: clienteId });
+  const f = (data ?? {}) as { sem_pagar_desde?: string | null; dias_sem_pagar?: number | null };
+  return { semPagarDesde: f.sem_pagar_desde ?? null, diasSemPagar: f.dias_sem_pagar ?? null };
+}
+
+/** Chave Pix da loja (vai na mensagem de cobrança). */
+export async function getChavePix(lojaId: string): Promise<string | null> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("lojas").select("chave_pix").eq("id", lojaId).single();
+  return data?.chave_pix ?? null;
 }
 
 /** Meu caixa aberto (para receber e estornar). */

@@ -30,4 +30,6 @@ export const configLojaSchema = z.object({
   telefone: criarLojaSchema.shape.telefone,
   descontoMax: z.coerce.number("Informe o desconto máximo.").int("Use um número inteiro, sem vírgula.").min(0, "Mínimo 0%.").max(100, "Máximo 100%."),
   vendaSemEstoque: z.enum(["avisar", "bloquear"], "Escolha o que fazer quando faltar estoque."),
+  /** opcional: entra na mensagem de cobrança do fiado */
+  chavePix: z.preprocess(opcional, z.string().trim().min(3, "Chave Pix muito curta.").max(140, "Chave Pix muito longa (até 140 letras).").optional()),
 });
