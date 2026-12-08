@@ -11,7 +11,8 @@ import { formatInteiro } from "@/lib/format";
 import { formatBRL } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { importarProdutos } from "../actions";
-import { lerPlanilha, modeloPlanilha, type Planilha } from "../importacao";
+import { baixarModeloPlanilha } from "../baixar-modelo";
+import { lerPlanilha, type Planilha } from "../importacao";
 
 type Segmento = "comercio" | "posto" | "distribuidora";
 
@@ -55,15 +56,7 @@ export function ImportarPlanilha({
   const novos = linhas.filter((l) => !l.erros.length && !atualiza(l)).length;
   const atualizados = linhas.length - comErro.length - novos;
 
-  function baixarModelo() {
-    const blob = new Blob([modeloPlanilha(segmento)], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "modelo-produtos-balcao.csv";
-    a.click();
-    URL.revokeObjectURL(url);
-  }
+  const baixarModelo = () => baixarModeloPlanilha(segmento);
 
   async function escolher(f: File | undefined) {
     setErro(null);

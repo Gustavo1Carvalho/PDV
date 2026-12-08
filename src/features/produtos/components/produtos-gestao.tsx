@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowDownToLineIcon,
   ClipboardListIcon,
+  DownloadIcon,
   FileSpreadsheetIcon,
   HistoryIcon,
   MoreHorizontalIcon,
@@ -24,22 +25,32 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { formatPercent } from "@/lib/format";
 import { formatBRL, margem } from "@/lib/money";
 import { formatQuantidade } from "@/lib/quantity";
 import { cn } from "@/lib/utils";
+import { baixarModeloPlanilha } from "../baixar-modelo";
 import type { CategoriaGestao, ProdutoGestao, TanqueGestao } from "../queries";
 import { CategoriasDialog } from "./categorias-dialog";
 import { EstoqueDialog, type TipoMovimento } from "./estoque-dialog";
+import { AvisoExemplos } from "./exemplos";
 import { HistoricoDialog } from "./historico-dialog";
 import { ProdutoDialog } from "./produto-form";
 import { Tanques } from "./tanques";
 
 type Filtro = "todos" | "baixo" | "zerado" | "nao_contado" | "inativos";
 
-export type Situacao = "combustivel" | "sem_controle" | "nao_contado" | "zerado" | "baixo" | "ok";
+export type Situacao =
+  "combustivel" | "sem_controle" | "nao_contado" | "zerado" | "baixo" | "ok";
 
 export function situacao(p: ProdutoGestao): Situacao {
   if (p.combustivel) return "combustivel";
@@ -50,7 +61,11 @@ export function situacao(p: ProdutoGestao): Situacao {
   return "ok";
 }
 
-const normalizar = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+const normalizar = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
 
 export function ProdutosGestao({
   produtos,
@@ -60,6 +75,7 @@ export function ProdutosGestao({
   veCusto,
   digitosBalanca,
   mostrarBalanca,
+  segmento,
 }: {
   produtos: ProdutoGestao[];
   categorias: CategoriaGestao[];
@@ -68,12 +84,16 @@ export function ProdutosGestao({
   veCusto: boolean;
   digitosBalanca: number;
   mostrarBalanca: boolean;
+  segmento: "comercio" | "posto" | "distribuidora";
 }) {
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [editando, setEditando] = useState<ProdutoGestao | "novo" | null>(null);
-  const [movimento, setMovimento] = useState<{ tipo: TipoMovimento; produto: ProdutoGestao } | null>(null);
+  const [movimento, setMovimento] = useState<{
+    tipo: TipoMovimento;
+    produto: ProdutoGestao;
+  } | null>(null);
   const [historico, setHistorico] = useState<ProdutoGestao | null>(null);
   const [categoriasAberto, setCategoriasAberto] = useState(false);
 
@@ -92,19 +112,32 @@ export function ProdutosGestao({
     const q = normalizar(busca.trim());
     return produtos.filter((p) => {
       if (filtro === "inativos" ? p.ativo : !p.ativo) return false;
-      if (filtro !== "todos" && filtro !== "inativos" && situacao(p) !== filtro) return false;
+      if (filtro !== "todos" && filtro !== "inativos" && situacao(p) !== filtro)
+        return false;
       if (categoria && p.categoriaId !== categoria) return false;
-      return !q || normalizar(p.nome).includes(q) || p.codigos.some((c) => c.codigo === busca.trim()) || p.codigoBalanca === busca.trim();
+      return (
+        !q ||
+        normalizar(p.nome).includes(q) ||
+        p.codigos.some((c) => c.codigo === busca.trim()) ||
+        p.codigoBalanca === busca.trim()
+      );
     });
   }, [produtos, busca, categoria, filtro]);
 
   // Agrupa por categoria, na ordem das categorias.
   const grupos = useMemo(() => {
     const ordem = new Map(categorias.map((c, i) => [c.id, i]));
-    const mapa = new Map<string, { nome: string; ordem: number; itens: ProdutoGestao[] }>();
+    const mapa = new Map<
+      string,
+      { nome: string; ordem: number; itens: ProdutoGestao[] }
+    >();
     for (const p of visiveis) {
       const k = p.categoriaId ?? "_";
-      const g = mapa.get(k) ?? { nome: p.categoria ?? "Sem categoria", ordem: p.categoriaId ? (ordem.get(p.categoriaId) ?? 998) : 999, itens: [] };
+      const g = mapa.get(k) ?? {
+        nome: p.categoria ?? "Sem categoria",
+        ordem: p.categoriaId ? (ordem.get(p.categoriaId) ?? 998) : 999,
+        itens: [],
+      };
       g.itens.push(p);
       mapa.set(k, g);
     }
@@ -119,20 +152,76 @@ export function ProdutosGestao({
     { id: "inativos", rotulo: "Inativos" },
   ];
   const colunas = 3 + (veCusto ? 2 : 0) + (podeEditar ? 1 : 0);
+  const exemplos = produtos.filter((p) => p.exemplo).length;
+  // Loja sem produtos (fora combustíveis): o caminho é trazer a lista do dono pela planilha.
+  const semProdutos = !produtos.some((p) => !p.combustivel);
 
   return (
     <div className="flex flex-col gap-8">
       <Tanques tanques={tanques} podeEditar={podeEditar} />
 
+      {semProdutos && (
+        <section
+          className="rounded-2xl border bg-card shadow-card"
+          aria-label="Comece pelos seus produtos"
+        >
+          <EmptyState
+            illustration="busca"
+            title={
+              segmento === "posto"
+                ? "Cadastre a conveniência"
+                : "Traga a sua lista de produtos"
+            }
+            description={
+              podeEditar
+                ? "Baixe o modelo, preencha no Excel ou no Google Planilhas (nome, preço, código de barras…) e importe tudo de uma vez. Também dá para cadastrar um por um em “Novo produto”."
+                : "O dono ou o gerente cadastra os produtos da loja."
+            }
+            action={
+              podeEditar && (
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button asChild size="lg">
+                    <Link href="/produtos/importar">
+                      <FileSpreadsheetIcon /> Importar planilha
+                    </Link>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    onClick={() => baixarModeloPlanilha(segmento)}
+                  >
+                    <DownloadIcon /> Baixar modelo
+                  </Button>
+                </div>
+              )
+            }
+            className="py-12"
+          />
+        </section>
+      )}
+
+      {exemplos > 0 && (
+        <AvisoExemplos quantidade={exemplos} podeApagar={podeEditar} />
+      )}
+
       <section className="flex flex-col gap-3" aria-label="Lista de produtos">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-56 flex-1">
             <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome ou código" className="pl-9" aria-label="Buscar produto" />
+            <Input
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar por nome ou código"
+              className="pl-9"
+              aria-label="Buscar produto"
+            />
           </div>
           {podeEditar && (
             <>
-              <Button variant="outline" onClick={() => setCategoriasAberto(true)}>
+              <Button
+                variant="outline"
+                onClick={() => setCategoriasAberto(true)}
+              >
                 <TagsIcon /> Categorias
               </Button>
               <Button variant="outline" asChild>
@@ -147,7 +236,11 @@ export function ProdutosGestao({
           )}
         </div>
 
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por situação do estoque">
+        <div
+          className="flex flex-wrap gap-1.5"
+          role="group"
+          aria-label="Filtrar por situação do estoque"
+        >
           {filtros.map((f) => (
             <button
               key={f.id}
@@ -156,10 +249,12 @@ export function ProdutosGestao({
               onClick={() => setFiltro(f.id)}
               className={cn(
                 "h-8 rounded-full border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground pointer-coarse:h-10",
-                filtro === f.id && "border-foreground/40 bg-muted text-foreground",
+                filtro === f.id &&
+                  "border-foreground/40 bg-muted text-foreground",
               )}
             >
-              {f.rotulo} <span className="num ml-0.5 opacity-70">{contagens[f.id]}</span>
+              {f.rotulo}{" "}
+              <span className="num ml-0.5 opacity-70">{contagens[f.id]}</span>
             </button>
           ))}
           {categorias.length > 0 && (
@@ -171,21 +266,33 @@ export function ProdutosGestao({
             >
               <option value="">Todas as categorias</option>
               {categorias.map((c) => (
-                <option key={c.id} value={c.id}>{c.nome}</option>
+                <option key={c.id} value={c.id}>
+                  {c.nome}
+                </option>
               ))}
             </select>
           )}
         </div>
 
         {visiveis.length === 0 ? (
-          <div className="rounded-2xl border bg-card">
-            <EmptyState
-              illustration="busca"
-              title={produtos.length ? "Nenhum produto encontrado" : "Nenhum produto ainda"}
-              description={produtos.length ? "Mude a busca ou o filtro." : "Cadastre o primeiro produto ou importe uma planilha."}
-              className="py-14"
-            />
-          </div>
+          semProdutos && !produtos.length ? null : (
+            <div className="rounded-2xl border bg-card">
+              <EmptyState
+                illustration="busca"
+                title={
+                  produtos.length
+                    ? "Nenhum produto encontrado"
+                    : "Nenhum produto ainda"
+                }
+                description={
+                  produtos.length
+                    ? "Mude a busca ou o filtro."
+                    : "Cadastre o primeiro produto ou importe uma planilha."
+                }
+                className="py-14"
+              />
+            </div>
+          )
         ) : (
           <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
             <div className="overflow-x-auto">
@@ -195,9 +302,21 @@ export function ProdutosGestao({
                     <TableHead className="pl-5">Produto</TableHead>
                     <TableHead className="text-right">Preço</TableHead>
                     <TableHead className="text-right">Estoque</TableHead>
-                    {veCusto && <TableHead className="text-right">Custo</TableHead>}
-                    {veCusto && <TableHead className={cn("text-right", !podeEditar && "pr-5")}>Margem</TableHead>}
-                    {podeEditar && <TableHead className="w-12 pr-3"><span className="sr-only">Ações</span></TableHead>}
+                    {veCusto && (
+                      <TableHead className="text-right">Custo</TableHead>
+                    )}
+                    {veCusto && (
+                      <TableHead
+                        className={cn("text-right", !podeEditar && "pr-5")}
+                      >
+                        Margem
+                      </TableHead>
+                    )}
+                    {podeEditar && (
+                      <TableHead className="w-12 pr-3">
+                        <span className="sr-only">Ações</span>
+                      </TableHead>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -210,7 +329,9 @@ export function ProdutosGestao({
                           veCusto={veCusto}
                           podeEditar={podeEditar}
                           onEditar={() => setEditando(p)}
-                          onMovimento={(tipo) => setMovimento({ tipo, produto: p })}
+                          onMovimento={(tipo) =>
+                            setMovimento({ tipo, produto: p })
+                          }
                           onHistorico={() => setHistorico(p)}
                         />
                       ))}
@@ -233,16 +354,31 @@ export function ProdutosGestao({
       />
       <EstoqueDialog alvo={movimento} onClose={() => setMovimento(null)} />
       <HistoricoDialog produto={historico} onClose={() => setHistorico(null)} />
-      <CategoriasDialog aberto={categoriasAberto} categorias={categorias} onClose={() => setCategoriasAberto(false)} />
+      <CategoriasDialog
+        aberto={categoriasAberto}
+        categorias={categorias}
+        onClose={() => setCategoriasAberto(false)}
+      />
     </div>
   );
 }
 
-function GrupoLinhas({ nome, colunas, children }: { nome: string; colunas: number; children: React.ReactNode }) {
+function GrupoLinhas({
+  nome,
+  colunas,
+  children,
+}: {
+  nome: string;
+  colunas: number;
+  children: React.ReactNode;
+}) {
   return (
     <>
       <TableRow className="bg-muted/50 hover:bg-muted/50">
-        <TableCell colSpan={colunas} className="pl-5 text-xs font-medium tracking-wider text-muted-foreground uppercase">
+        <TableCell
+          colSpan={colunas}
+          className="pl-5 text-xs font-medium tracking-wider text-muted-foreground uppercase"
+        >
           {nome}
         </TableCell>
       </TableRow>
@@ -278,12 +414,14 @@ function LinhaProduto({
             <span className="font-medium">{p.nome}</span>
             {p.combustivel && <Badge variant="outline">Combustível</Badge>}
             {!p.ativo && <Badge variant="secondary">Inativo</Badge>}
+            {p.exemplo && <Badge variant="secondary">exemplo</Badge>}
           </span>
           {(p.codigos.length > 0 || p.codigoBalanca) && (
             <span className="num text-xs text-muted-foreground">
               {[
                 p.codigos[0]?.codigo,
-                p.codigos.length > 1 && `+${p.codigos.length - 1} ${p.codigos.length === 2 ? "código" : "códigos"}`,
+                p.codigos.length > 1 &&
+                  `+${p.codigos.length - 1} ${p.codigos.length === 2 ? "código" : "códigos"}`,
                 p.codigoBalanca && `balança ${p.codigoBalanca}`,
               ]
                 .filter(Boolean)
@@ -296,10 +434,16 @@ function LinhaProduto({
         <span className="num flex flex-col items-end">
           <span className="font-medium">
             {formatBRL(p.preco)}
-            {p.unidade !== "UN" && <span className="text-xs font-normal text-muted-foreground">/{p.unidade === "KG" ? "kg" : "L"}</span>}
+            {p.unidade !== "UN" && (
+              <span className="text-xs font-normal text-muted-foreground">
+                /{p.unidade === "KG" ? "kg" : "L"}
+              </span>
+            )}
           </span>
           {p.unidadesCaixa && p.precoCaixa !== null && (
-            <span className="text-xs text-muted-foreground">cx {p.unidadesCaixa} un · {formatBRL(p.precoCaixa)}</span>
+            <span className="text-xs text-muted-foreground">
+              cx {p.unidadesCaixa} un · {formatBRL(p.precoCaixa)}
+            </span>
           )}
         </span>
       </TableCell>
@@ -322,9 +466,19 @@ function LinhaProduto({
           </span>
         )}
       </TableCell>
-      {veCusto && <TableCell className="num text-right text-muted-foreground">{p.custo === null ? "—" : formatBRL(p.custo)}</TableCell>}
       {veCusto && (
-        <TableCell className={cn("num text-right", !podeEditar && "pr-5", m !== null && m < 0 && "text-negative")}>
+        <TableCell className="num text-right text-muted-foreground">
+          {p.custo === null ? "—" : formatBRL(p.custo)}
+        </TableCell>
+      )}
+      {veCusto && (
+        <TableCell
+          className={cn(
+            "num text-right",
+            !podeEditar && "pr-5",
+            m !== null && m < 0 && "text-negative",
+          )}
+        >
           {m === null ? "—" : formatPercent(m)}
         </TableCell>
       )}
@@ -332,7 +486,11 @@ function LinhaProduto({
         <TableCell className="pr-3">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" aria-label={`Ações de ${p.nome}`}>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Ações de ${p.nome}`}
+              >
                 <MoreHorizontalIcon />
               </Button>
             </DropdownMenuTrigger>

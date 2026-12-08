@@ -36,6 +36,8 @@ export function CadastroLoja({ planos, hoje }: { planos: Plano[]; hoje: string }
   const [diaVencimento, setDiaVencimento] = useState(diaHoje <= 28 ? String(diaHoje) : "");
   const [cortesiaAte, setCortesiaAte] = useState("");
   const [observacao, setObservacao] = useState("");
+  // Decisão: loja nova nasce sem produtos; exemplos só em casos especiais.
+  const [exemplos, setExemplos] = useState(false);
   const [campos, setCampos] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
   const [pronto, setPronto] = useState<{ lojaId: string; link: LinkDono } | null>(null);
@@ -77,6 +79,7 @@ export function CadastroLoja({ planos, hoje }: { planos: Plano[]; hoje: string }
         diaVencimento,
         cortesiaAte,
         observacao,
+        exemplos,
       });
       if (!r.ok) {
         setCampos(r.campos ?? {});
@@ -144,6 +147,18 @@ export function CadastroLoja({ planos, hoje }: { planos: Plano[]; hoje: string }
         <Field id="telefone" label="Telefone da loja" opcional erro={campos.telefone}>
           <Input {...ariaCampo("telefone", campos.telefone)} value={telefone} onChange={(e) => setTelefone(formatarTelefone(e.target.value))} inputMode="tel" />
         </Field>
+        <label className="flex items-start gap-2.5 text-sm sm:col-span-2">
+          <input type="checkbox" className="mt-0.5 size-4 accent-brand" checked={exemplos} onChange={(e) => setExemplos(e.target.checked)} />
+          <span>
+            Começar com produtos de exemplo
+            <span className="block text-xs text-pretty text-muted-foreground">
+              {exemplos
+                ? "A loja começa com o catálogo de exemplo do segmento, com a etiqueta “exemplo”. O dono apaga de uma vez em Produtos."
+                : "Desmarcado, a loja nasce sem produtos e o dono importa a planilha dele."}
+              {segmento === "posto" && " No posto, os combustíveis com tanques e bicos são criados sempre (o dono ajusta os preços)."}
+            </span>
+          </span>
+        </label>
       </Bloco>
 
       <Bloco titulo="Dono">

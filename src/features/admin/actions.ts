@@ -62,6 +62,8 @@ const cadastroSchema = z.object({
   diaVencimento: z.preprocess(opcional, z.coerce.number("Escolha o dia do vencimento.").int().min(1, "De 1 a 28.").max(28, "De 1 a 28.")),
   cortesiaAte: data,
   observacao,
+  /** começa com o catálogo de exemplo do segmento (padrão: não) */
+  exemplos: z.boolean().default(false),
 });
 
 export async function cadastrarLoja(dados: z.input<typeof cadastroSchema>): Promise<Resultado<{ lojaId: string; link: LinkDono }>> {
@@ -89,6 +91,7 @@ export async function cadastrarLoja(dados: z.input<typeof cadastroSchema>): Prom
       dia_vencimento: d.diaVencimento,
       cortesia_ate: d.cortesiaAte ?? null,
       observacao: d.observacao ?? null,
+      exemplos: d.exemplos,
     },
   });
   if (error || !r) return { ok: false, erro: explicarErro(error, "cadastrar a loja") };

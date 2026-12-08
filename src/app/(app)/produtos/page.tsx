@@ -43,6 +43,7 @@ async function Produtos() {
         veCusto={gerente}
         digitosBalanca={dados.balanca.digitosCodigo}
         mostrarBalanca={loja.segmento === "comercio"}
+        segmento={loja.segmento}
       />
     </>
   );

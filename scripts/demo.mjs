@@ -262,6 +262,11 @@ async function prepararLoja(dono, segmento, ids) {
   // Loja de demonstração: sempre liberada, sem cobrança.
   const { error: eDemo } = await admin.from("lojas").update({ demo: true }).eq("id", lojaId);
   if (eDemo) throw eDemo;
+  // Na demonstração o catálogo faz papel de lista real da loja: sem a etiqueta "exemplo".
+  for (const tabela of ["produtos", "categorias"]) {
+    const { error: eEx } = await admin.from(tabela).update({ exemplo: false }).eq("loja_id", lojaId);
+    if (eEx) throw eEx;
+  }
   await inserir("membros", [{ loja_id: lojaId, user_id: ids.operador, papel: "operador" }]);
   if (cfg.funcionarios.length) await inserir("funcionarios", cfg.funcionarios.map(({ nome, funcao }) => ({ loja_id: lojaId, nome, funcao })));
   // "perfil" é só do gerador (não é coluna)

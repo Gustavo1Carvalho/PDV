@@ -94,7 +94,8 @@ describe("cadastro da loja", () => {
     token = r.token;
     expect(token).toHaveLength(64);
     expect(await sql("select count(*)::int as n from public.membros where loja_id = $1", [loja])).toEqual([{ n: 0 }]);
-    expect(await sql("select count(*)::int as n from public.produtos where loja_id = $1", [loja])).toEqual([{ n: 17 }]);
+    // sem pedir, a loja nasce sem produtos de exemplo
+    expect(await sql("select count(*)::int as n from public.produtos where loja_id = $1", [loja])).toEqual([{ n: 0 }]);
     const [a] = await sql("select dono_email, dono_whatsapp, dono_documento, valor_centavos::int as valor, valor_personalizado from public.assinaturas where loja_id = $1", [loja]);
     expect(a).toEqual({ dono_email: "ana@exemplo.com", dono_whatsapp: "11987654321", dono_documento: "52998224725", valor: 9990, valor_personalizado: false });
     const ms = await mensalidades();

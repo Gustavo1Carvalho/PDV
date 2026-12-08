@@ -25,6 +25,8 @@ export type ProdutoGestao = {
   unidadesCaixa: number | null;
   precoCaixa: number | null;
   ativo: boolean;
+  /** do catálogo de exemplo (etiqueta "exemplo") */
+  exemplo: boolean;
 };
 
 export type CodigoProduto = { id: string; codigo: string; criadoEm: string; criadoPor: string | null };
@@ -48,7 +50,7 @@ export async function getGestaoProdutos(lojaId: string, veCusto: boolean) {
   const [produtos, codigos, categorias, custos, tanques, loja] = await Promise.all([
     supabase
       .from("produtos")
-      .select("id, nome, categoria_id, codigo_balanca, unidade, preco_centavos, estoque, estoque_minimo, estoque_contado_em, controla_estoque, combustivel, unidades_caixa, preco_caixa_centavos, ativo")
+      .select("id, nome, categoria_id, codigo_balanca, unidade, preco_centavos, estoque, estoque_minimo, estoque_contado_em, controla_estoque, combustivel, unidades_caixa, preco_caixa_centavos, ativo, exemplo")
       .eq("loja_id", lojaId)
       .order("nome"),
     supabase
@@ -101,6 +103,7 @@ export async function getGestaoProdutos(lojaId: string, veCusto: boolean) {
     unidadesCaixa: p.unidades_caixa,
     precoCaixa: p.preco_caixa_centavos,
     ativo: p.ativo,
+    exemplo: p.exemplo,
   }));
 
   return {

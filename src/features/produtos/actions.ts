@@ -315,3 +315,15 @@ export async function salvarBalanca(cfg: z.input<typeof balancaSchema>): Promise
   refresh();
   return { ok: true, dados: undefined, mensagem: "Configuração da balança salva." };
 }
+
+// ── Produtos de exemplo ──────────────────────────────────────────────────────
+/** Apaga os produtos de exemplo nunca vendidos; os vendidos ficam e perdem a etiqueta. */
+export async function apagarProdutosExemplo(): Promise<Resultado<{ apagados: number; mantidos: number }>> {
+  const { loja } = await exigirLoja();
+  if (!temPapel(loja.papel, "gerente")) return falha("Só gerente ou dono apaga os produtos de exemplo.");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("apagar_produtos_exemplo", { p_loja: loja.id });
+  if (error || !data) return falha(mensagemDoBanco(error, "Não foi possível apagar os produtos de exemplo. Tente de novo."));
+  refresh();
+  return { ok: true, dados: data as { apagados: number; mantidos: number } };
+}

@@ -78,6 +78,8 @@ test("painel do administrador: cadastro, link do dono, loja travada, pagamento e
     await page.getByRole("combobox", { name: "Dia do vencimento" }).click();
     await page.getByRole("option", { name: `Todo dia ${diaEscolhido}`, exact: true }).click();
     await expect(page.getByText(`As próximas: todo dia ${diaEscolhido}.`)).toBeVisible();
+    // Loja nova nasce sem produtos de exemplo (a opção vem desmarcada).
+    await expect(page.getByLabel("Começar com produtos de exemplo")).not.toBeChecked();
     await page.getByRole("button", { name: "Cadastrar loja e gerar o link do dono" }).click();
 
     await expect(page.getByRole("heading", { name: `${nomeLoja} cadastrada` })).toBeVisible({ timeout: 20_000 });
@@ -130,6 +132,13 @@ test("painel do administrador: cadastro, link do dono, loja travada, pagamento e
     await pd.goto("/assinatura");
     await expect(pd.getByRole("region", { name: "Situação" })).toContainText(`Próxima mensalidade: ${proximaPrevista} · R$ 99,90`, { timeout: 20_000 });
     await expect(pd.getByText("Nenhuma mensalidade em aberto")).toHaveCount(0);
+    // Sem produtos: Produtos destaca a planilha do dono.
+    await pd.goto("/produtos");
+    const comece = pd.getByRole("region", { name: "Comece pelos seus produtos" });
+    await expect(comece).toContainText("Traga a sua lista de produtos", { timeout: 20_000 });
+    await expect(comece.getByRole("link", { name: "Importar planilha" })).toBeVisible();
+    await expect(comece.getByRole("button", { name: "Baixar modelo" })).toBeVisible();
+    await expect(pd.getByRole("region", { name: "Produtos de exemplo" })).toHaveCount(0);
     await page.goto("/admin");
     await expect(page.getByRole("row").filter({ hasText: nomeLoja })).toContainText(`${proximaPrevista}R$ 99,90 · prevista`, { timeout: 20_000 });
     await page.getByRole("link", { name: nomeLoja }).click();
