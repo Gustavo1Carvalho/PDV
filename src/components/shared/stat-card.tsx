@@ -6,12 +6,15 @@ export function StatCard({
   value,
   delta,
   hint,
+  extra,
   className,
 }: {
   label: string;
   value: React.ReactNode;
   delta?: React.ReactNode;
   hint?: React.ReactNode;
+  /** linha(s) a mais embaixo, para uma explicação curta */
+  extra?: React.ReactNode;
   className?: string;
 }) {
   return (
@@ -24,6 +27,7 @@ export function StatCard({
           {hint}
         </span>
       )}
+      {extra && <span className="flex flex-col gap-1 text-xs text-muted-foreground">{extra}</span>}
     </div>
   );
 }

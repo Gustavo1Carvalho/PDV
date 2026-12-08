@@ -737,6 +737,9 @@ isOneToOne: false
 "receber_cliente":
 { Args: { "p_recebimento": Json }; Returns: Json
                            },
+"relatorio_mes":
+{ Args: { "p_loja": string,"p_mes": string }; Returns: Json
+                           },
 "remover_codigo":
 { Args: { "p_codigo": string }; Returns: undefined
                            },
@@ -754,6 +757,9 @@ isOneToOne: false
                            },
 "sugestao_fundo":
 { Args: { "p_loja": string }; Returns: number
+                           },
+"vendas_do_mes":
+{ Args: { "p_loja": string,"p_mes": string }; Returns: Json
                            },
 "ver_convite":
 { Args: { "p_token": string }; Returns: Json

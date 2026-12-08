@@ -79,7 +79,7 @@ export function AppShell({ dados, children }: { dados: ShellDados; children: Rea
       {/* Barra lateral — desktop/tablet horizontal */}
       <aside
         className={cn(
-          "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:flex",
+          "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:flex print:hidden",
           recolhida ? "w-[68px]" : "w-60",
         )}
       >
@@ -122,7 +122,7 @@ export function AppShell({ dados, children }: { dados: ShellDados; children: Rea
 
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar dados={dados} />
-        <main className="flex-1 px-4 pt-6 pb-28 sm:px-6 md:pb-10 lg:px-10">{children}</main>
+        <main className="flex-1 px-4 pt-6 pb-28 sm:px-6 md:pb-10 lg:px-10 print:p-0">{children}</main>
       </div>
 
       <BottomNav pathname={pathname} />
@@ -217,7 +217,7 @@ function LojaSwitcher({ dados, recolhida }: { dados: ShellDados; recolhida: bool
 function TopBar({ dados }: { dados: ShellDados }) {
   const { loja, usuario } = dados;
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background/85 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70 sm:px-6 lg:px-10">
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b print:hidden bg-background/85 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70 sm:px-6 lg:px-10">
       <span className="md:hidden">
         <Logo compact />
       </span>
@@ -286,7 +286,7 @@ function BottomNav({ pathname }: { pathname: string }) {
   return (
     <nav
       aria-label="Navegação"
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden print:hidden"
     >
       <ul className="grid grid-cols-5">
         {itens.map((item) => {

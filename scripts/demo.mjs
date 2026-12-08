@@ -181,6 +181,12 @@ const SEGMENTOS = {
  * e para de pagar e de comprar; "estourado": para de pagar há 20 dias e segue
  * comprando até passar do limite.
  */
+/** Motivos (pesos) das vendas canceladas da demo. */
+const MOTIVOS_CANCELAMENTO = {
+  geral: { "Cliente desistiu da compra": 35, "Lançado em duplicidade": 25, "Produto errado no caixa": 20, "Cliente sem dinheiro suficiente": 12, "Preço errado na etiqueta": 8 },
+  posto: { "Cliente desistiu": 25, "Lançado em duplicidade": 30, "Bico errado no lançamento": 25, "Valor errado na bomba": 20 },
+};
+
 const PERFIS_FIADO = {
   atrasado: { ultimoPagamento: 45, ultimaCompra: 33 },
   estourado: { ultimoPagamento: 20 },
@@ -456,6 +462,7 @@ function gerarLoja(loja, ids, inicio = {}) {
         porForma: { pix: 0, dinheiro: 0, debito: 0, credito: 0, prazo: 0 },
         func: new Map(),
         rec: { quantidade: 0, total: 0, porForma: {} },
+        canc: { vendas: 0, total: 0 },
       };
       let gaveta = fundo;
       const movs = [];
@@ -535,6 +542,14 @@ function gerarLoja(loja, ids, inicio = {}) {
           pags.push({ forma, valor: total, recebido: forma === "dinheiro" ? recebidoEmDinheiro(total) : total });
         }
 
+        // Poucas vendas canceladas (com o caixa ainda aberto, por quem vendeu), para o
+        // relatório de cancelamentos. A prazo e entrega ficam de fora (mexeriam no fiado).
+        // Algumas em dinheiro são canceladas bem depois (35 min a 2h30), caso que o
+        // relatório destaca.
+        const tardia = forma === "dinheiro" && chance(0.3);
+        const canceladaEm = em + (tardia ? inteiro(35, 150) : inteiro(1, 8)) * 6e4;
+        const cancelada = forma !== "prazo" && !entrega && chance(0.004) && canceladaEm < Math.min(fechadoEm, AGORA) - 6e4;
+
         const vendaId = randomUUID();
         numVenda++;
         out.vendas.push({
@@ -542,6 +557,12 @@ function gerarLoja(loja, ids, inicio = {}) {
           funcionario_id: funcionarioId, cliente_id: cliente?.id ?? null, chave_idempotencia: randomUUID(),
           subtotal_centavos: subtotal, desconto_centavos: desconto, taxa_entrega_centavos: taxa, total_centavos: total,
           entrega, endereco_entrega: entrega ? cliente.endereco : null, created_at: iso(em),
+          // Em lote, todas as linhas precisam das mesmas colunas: uma linha sem
+          // "status" iria como nulo (e não com o padrão do banco).
+          status: cancelada ? "cancelada" : "concluida",
+          cancelada_em: cancelada ? iso(canceladaEm) : null,
+          cancelada_por: cancelada ? operadorId : null,
+          motivo_cancelamento: cancelada ? sortear(segmento === "posto" ? MOTIVOS_CANCELAMENTO.posto : MOTIVOS_CANCELAMENTO.geral) : null,
         });
         for (const i of itens) {
           const itemId = randomUUID();
@@ -555,11 +576,17 @@ function gerarLoja(loja, ids, inicio = {}) {
         }
         for (const p of pags) {
           out.pagamentos.push({ loja_id: lojaId, venda_id: vendaId, forma: p.forma, valor_centavos: p.valor, recebido_centavos: p.recebido, troco_centavos: p.recebido - p.valor });
+          if (cancelada) continue; // não conta no caixa nem no acerto
           r.porForma[p.forma] += p.valor;
           if (p.forma === "dinheiro") gaveta += p.valor;
           if (p.forma === "prazo") deve.set(cliente.id, (deve.get(cliente.id) ?? 0) + p.valor);
         }
 
+        if (cancelada) {
+          r.canc.vendas++;
+          r.canc.total += total;
+          continue;
+        }
         r.vendas++;
         r.total += total;
         r.descontos += desconto;
@@ -621,7 +648,7 @@ function gerarLoja(loja, ids, inicio = {}) {
         resumo: {
           caixa_id: caixaId, numero: numCaixa, fundo, vendas: r.vendas, total_vendido: r.total, descontos: r.descontos,
           por_forma: r.porForma, suprimentos: r.sup, sangrias: r.sang, dinheiro_esperado: esperado,
-          devolucoes: 0, canceladas: { vendas: 0, total: 0 },
+          devolucoes: 0, canceladas: { vendas: r.canc.vendas, total: r.canc.total },
           recebimentos: { quantidade: r.rec.quantidade, total: r.rec.total, por_forma: r.rec.porForma },
           por_funcionario: porFuncionario, contado, diferenca: contado - esperado, deixado,
         },
@@ -651,6 +678,7 @@ async function conferir(dono, dados) {
       throw new Error(`Caixa ${c.numero}: totais por forma diferentes`);
     }
     if (norm(data.por_funcionario) !== norm(c.resumo.por_funcionario)) throw new Error(`Caixa ${c.numero}: acerto por funcionário diferente`);
+    if (JSON.stringify(ordenar(data.canceladas)) !== JSON.stringify(ordenar(c.resumo.canceladas))) throw new Error(`Caixa ${c.numero}: vendas canceladas diferentes`);
     if (JSON.stringify(ordenar(data.recebimentos)) !== JSON.stringify(ordenar(c.resumo.recebimentos))) {
       throw new Error(`Caixa ${c.numero}: recebimentos de fiado diferentes`);
     }

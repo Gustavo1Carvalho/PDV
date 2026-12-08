@@ -4,7 +4,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { formatBRL } from "@/lib/money";
 import { ChartTooltip } from "./chart-tooltip";
 
-export type Acumulado = { dia: number; atual: number | null; anterior: number };
+export type Acumulado = { dia: number; atual: number | null; anterior: number | null };
 
 const axisTick = { fill: "var(--muted-foreground)", fontSize: 11 };
 
