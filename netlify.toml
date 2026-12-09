@@ -1,0 +1,15 @@
+# Publicação no Netlify. O adaptador do Next.js é instalado sozinho pelo Netlify
+# (não fixamos versão, como o Netlify recomenda).
+#
+# Só o ramo "producao" publica para os clientes (configurado no painel do
+# Netlify). Fluxo: o código vai para "main" durante o dia; à noite ou de manhã
+# cedo, fora do horário das lojas:  git push origin master:producao
+# Cada publicação custa 15 créditos do plano grátis (300 por mês).
+
+[build]
+  command = "npm run build"
+
+[build.environment]
+  # Mesma versão do Node usada nos testes deste computador.
+  NODE_VERSION = "24"
+  NEXT_TELEMETRY_DISABLED = "1"
