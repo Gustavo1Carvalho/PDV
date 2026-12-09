@@ -1,9 +1,16 @@
 import { defineConfig, devices } from "@playwright/test";
+import { exigirBancoDeTeste } from "./src/lib/banco-protegido.mjs";
 
-// Carrega o .env.local (Node 20.12+), para os testes acessarem o Supabase de desenvolvimento.
-try {
-  process.loadEnvFile(".env.local");
-} catch {}
+// Carrega o .env.local (Node 20.12+). Um arquivo .env.teste.local, se existir,
+// tem prioridade: é onde fica o endereço do banco LOCAL dos testes.
+for (const arquivo of [".env.teste.local", ".env.local"]) {
+  try {
+    process.loadEnvFile(arquivo);
+  } catch {}
+}
+
+// Trava: os testes criam e apagam lojas e contas. Nunca no banco de produção.
+exigirBancoDeTeste(process.env.NEXT_PUBLIC_SUPABASE_URL, "Os testes de navegador (Playwright)");
 
 export default defineConfig({
   testDir: "tests/e2e",

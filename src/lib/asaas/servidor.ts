@@ -1,6 +1,6 @@
 import "server-only";
 import { criarAsaas, type Asaas } from "./api";
-import { ambienteAsaas, normalizarChave, type AmbienteAsaas } from "./regras";
+import { ambienteAsaas, asaasPermitido, normalizarChave, type AmbienteAsaas } from "./regras";
 
 /**
  * Configuração do Asaas, lida do .env.local (ou das variáveis do servidor).
@@ -13,6 +13,8 @@ export function configAsaas(): ConfigAsaas | null {
   const apiKey = normalizarChave(process.env.ASAAS_API_KEY ?? "");
   const apiUrl = (process.env.ASAAS_API_URL ?? "").trim();
   if (!apiKey.startsWith("$aact_") || !/^https?:\/\//.test(apiUrl)) return null;
+  // Asaas sandbox + banco de produção: desligado (o "Pagar" volta a ser pelo WhatsApp).
+  if (!asaasPermitido({ supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, apiUrl, apiKey })) return null;
   const webhookToken = (process.env.ASAAS_WEBHOOK_TOKEN ?? "").trim();
   return { apiUrl, apiKey, webhookToken: webhookToken.length >= 32 ? webhookToken : null, ambiente: ambienteAsaas(apiUrl) };
 }

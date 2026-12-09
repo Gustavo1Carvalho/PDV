@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node scripts/dev.mjs",
+    "dev:producao": "node scripts/dev.mjs --producao",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -11,11 +12,13 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "db:link": "node --env-file=.env.local scripts/supabase.mjs link",
-    "db:push": "node --env-file=.env.local scripts/supabase.mjs push",
-    "db:types": "node --env-file=.env.local scripts/supabase.mjs types",
+    "db:link": "node scripts/supabase.mjs link producao",
+    "db:push": "node scripts/supabase.mjs push testes",
+    "db:push:producao": "node scripts/supabase.mjs push producao",
+    "db:types": "node scripts/supabase.mjs types testes",
     "postinstall": "node scripts/copiar-wasm.mjs",
-    "db:demo": "node --env-file=.env.local scripts/demo.mjs"
+    "db:demo": "node --env-file=.env.teste.local scripts/demo.mjs",
+    "demo:hoje:producao": "node --env-file=.env.local scripts/demo.mjs --hoje --producao"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

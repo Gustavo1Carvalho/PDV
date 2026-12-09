@@ -7,7 +7,7 @@
  *       npm run db:demo -- --hoje  só completa até agora, sem apagar nada:
  *                                  fecha caixas esquecidos de dias anteriores
  *                                  e gera os dias que faltam até este momento
- * Lê o .env.local. Opcional: DEMO_DIAS (padrão 90), DEMO_SENHA (padrão demo-balcao-2026).
+ * Só roda num banco LOCAL (trava em src/lib/banco-protegido.mjs). Lê o .env.local. Opcional: DEMO_DIAS (padrão 90), DEMO_SENHA (padrão demo-balcao-2026).
  *
  * As vendas são montadas aqui e gravadas em lote (seria lento demais chamar
  * finalizar_venda 25 mil vezes). Para garantir que os números batem com as
@@ -15,6 +15,8 @@
  */
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import { ehBancoProtegido, exigirBancoDeTeste } from "../src/lib/banco-protegido.mjs";
+import { CONTAS_DEMO, criarTravaDemo } from "./demo-trava.mjs";
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SECRET = process.env.SUPABASE_SECRET_KEY;
@@ -23,6 +25,25 @@ if (!URL || !SECRET || !PUBLICA) {
   console.error("Preencha NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY e SUPABASE_SECRET_KEY no .env.local.");
   process.exit(1);
 }
+// Trava: recriar a demonstração apaga dados, então só no banco de testes.
+// No banco de PRODUÇÃO só vale "npm run demo:hoje:producao" (--hoje --producao),
+// e mesmo assim só grava nas 3 lojas de demonstração (scripts/demo-trava.mjs).
+const PRODUCAO = ehBancoProtegido(URL);
+try {
+  if (!PRODUCAO) exigirBancoDeTeste(URL, "Os scripts de demonstração");
+  else if (!(process.argv.includes("--hoje") && process.argv.includes("--producao"))) {
+    throw new Error(
+      "\n✖ No banco de PRODUÇÃO o script de demonstração só roda como\n" +
+        "  npm run demo:hoje:producao  (atualiza só as 3 lojas de demonstração).\n" +
+        "  Nada foi alterado.\n",
+    );
+  }
+} catch (e) {
+  console.error(e.message);
+  process.exit(1);
+}
+/** Só no banco de produção: confere cada gravação (criada depois de achar as lojas). */
+let trava = null;
 const DIAS = Number(process.env.DEMO_DIAS ?? 90);
 const SENHA = process.env.DEMO_SENHA ?? "demo-balcao-2026";
 const DONO = { email: "demo@balcao.test", nome: "Ana Ribeiro" };
@@ -232,6 +253,7 @@ async function criarUsuario({ email, nome }) {
 }
 
 async function inserir(tabela, linhas, tamanho = 1000) {
+  trava?.conferirInsercao(tabela, linhas);
   for (let i = 0; i < linhas.length; i += tamanho) {
     const { error } = await admin.from(tabela).insert(linhas.slice(i, i + tamanho));
     if (error) throw new Error(`${tabela}: ${error.message}`);
@@ -742,11 +764,13 @@ async function gravar(lojaId, dados) {
   await inserir("venda_pagamentos", dados.pagamentos);
   await inserir("caixa_movimentos", dados.movimentos);
   await inserir("recebimentos", dados.recebimentos);
-  const { error } = await admin.from("contadores").upsert([
+  const contadores = [
     { loja_id: lojaId, chave: "venda", valor: dados.numVenda },
     { loja_id: lojaId, chave: "caixa", valor: dados.numCaixa },
     { loja_id: lojaId, chave: "recebimento", valor: dados.numRecebimento },
-  ]);
+  ];
+  trava?.conferirInsercao("contadores", contadores);
+  const { error } = await admin.from("contadores").upsert(contadores);
   if (error) throw error;
 }
 
@@ -761,6 +785,7 @@ const diasEntre = (de, ate) => Math.round((Date.parse(ate) - Date.parse(de)) / 8
 async function completarHoje(dono, ids, lojaId, segmento) {
   const cfg = SEGMENTOS[segmento];
   const { data: abertos } = await admin.from("caixas").select("id, numero, aberto_em").eq("loja_id", lojaId).eq("status", "aberto");
+  trava?.registrarCaixas(lojaId, abertos ?? []);
   let fechados = 0;
   for (const c of abertos ?? []) {
     if (diaSP(c.aberto_em) >= HOJE) {
@@ -773,6 +798,7 @@ async function completarHoje(dono, ids, lojaId, segmento) {
     // fecha no fim do turno daquele dia (8 h depois de abrir, no máximo 23:50)
     const fimDoDia = new Date(`${diaSP(c.aberto_em)}T23:50:00-03:00`).getTime();
     const fechadoEm = Math.min(Date.parse(c.aberto_em) + 8 * 36e5, fimDoDia);
+    trava?.conferirAtualizacao("caixas", c.id);
     const { error: e2 } = await admin
       .from("caixas")
       .update({
@@ -851,7 +877,28 @@ const dono = createClient(URL, PUBLICA, { auth: { persistSession: false } });
   if (error) throw error;
 }
 
-const { data: lojasExistentes } = SO_HOJE ? await admin.from("lojas").select("id, segmento, nome").eq("criada_por", ids.dono) : { data: [] };
+const { data: lojasExistentes } = SO_HOJE ? await admin.from("lojas").select("id, segmento, nome, demo").eq("criada_por", ids.dono) : { data: [] };
+
+// Produção: confere as 3 lojas de demonstração ANTES de mexer em qualquer coisa.
+if (PRODUCAO) {
+  try {
+    const { data: membros, error } = await admin.from("membros").select("loja_id, user_id").in("loja_id", (lojasExistentes ?? []).map((l) => l.id));
+    if (error) throw error;
+    const email = { [ids.dono]: DONO.email, [ids.operador]: OPERADOR.email };
+    if (JSON.stringify([DONO.email, OPERADOR.email]) !== JSON.stringify(CONTAS_DEMO)) throw new Error("Contas de demonstração diferentes da trava.");
+    trava = criarTravaDemo(
+      (lojasExistentes ?? []).map((l) => ({ ...l, membros: membros.filter((m) => m.loja_id === l.id).map((m) => email[m.user_id] ?? "conta de fora") })),
+    );
+    console.log(`  trava conferida: só ${lojasExistentes.map((l) => l.nome).join(", ")} serão alteradas`);
+    if (process.argv.includes("--so-conferir")) {
+      console.log("  --so-conferir: nada foi alterado.");
+      process.exit(0);
+    }
+  } catch (e) {
+    console.error(`\n✖ Trava da demonstração: ${e.message}\n  Nada foi alterado.\n`);
+    process.exit(1);
+  }
+}
 
 // --hoje: confere TODAS as lojas antes de mexer em qualquer uma. Um caixa aberto
 // hoje (de alguém testando) impede gerar o dia; nesse caso nada é alterado.

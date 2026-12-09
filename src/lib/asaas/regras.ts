@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { ehBancoProtegido } from "@/lib/banco-protegido.mjs";
 
 /**
  * Regras puras da integração com o Asaas (sem rede, sem banco): testadas em
@@ -90,6 +91,16 @@ export function ambienteAsaas(apiUrl: string): AmbienteAsaas {
   if (host === "api-sandbox.asaas.com" || host === "sandbox.asaas.com") return "sandbox";
   if (host === "api.asaas.com" || host === "www.asaas.com") return "producao";
   return "teste";
+}
+
+/**
+ * Trava: com o banco de PRODUÇÃO só vale o Asaas de produção. Uma chave do
+ * sandbox ali gravaria clientes e cobranças de teste nas lojas reais (é o que
+ * aconteceria rodando o sistema no computador com o .env.local de testes).
+ */
+export function asaasPermitido(o: { supabaseUrl: string | undefined; apiUrl: string; apiKey: string }): boolean {
+  if (!ehBancoProtegido(o.supabaseUrl)) return true;
+  return ambienteAsaas(o.apiUrl) === "producao" && !o.apiKey.startsWith("$aact_hmlg_");
 }
 
 /** Compara o token do aviso sem vazar nada pelo tempo de resposta. */
