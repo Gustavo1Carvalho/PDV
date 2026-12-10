@@ -1,13 +1,21 @@
 import "server-only";
 import { criarAsaas, type Asaas } from "./api";
-import { ambienteAsaas, asaasPermitido, normalizarChave, type AmbienteAsaas } from "./regras";
+import { ambienteAsaas, asaasPermitido, normalizarChave, problemaTokenAviso, type AmbienteAsaas } from "./regras";
 
 /**
  * Configuração do Asaas, lida do .env.local (ou das variáveis do servidor).
  * Este módulo quebra o build se for importado no navegador: a chave nunca sai
  * do servidor.
  */
-export type ConfigAsaas = { apiUrl: string; apiKey: string; webhookToken: string | null; ambiente: AmbienteAsaas };
+export type ConfigAsaas = {
+  apiUrl: string;
+  apiKey: string;
+  /** Senha dos avisos, só quando está válida (ver problemaToken). */
+  webhookToken: string | null;
+  /** O que está errado com o ASAAS_WEBHOOK_TOKEN, em português (null = está boa). */
+  problemaToken: string | null;
+  ambiente: AmbienteAsaas;
+};
 
 export function configAsaas(): ConfigAsaas | null {
   const apiKey = normalizarChave(process.env.ASAAS_API_KEY ?? "");
@@ -15,8 +23,9 @@ export function configAsaas(): ConfigAsaas | null {
   if (!apiKey.startsWith("$aact_") || !/^https?:\/\//.test(apiUrl)) return null;
   // Asaas sandbox + banco de produção: desligado (o "Pagar" volta a ser pelo WhatsApp).
   if (!asaasPermitido({ supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, apiUrl, apiKey })) return null;
-  const webhookToken = (process.env.ASAAS_WEBHOOK_TOKEN ?? "").trim();
-  return { apiUrl, apiKey, webhookToken: webhookToken.length >= 32 ? webhookToken : null, ambiente: ambienteAsaas(apiUrl) };
+  const problemaToken = problemaTokenAviso(process.env.ASAAS_WEBHOOK_TOKEN);
+  const webhookToken = problemaToken ? null : (process.env.ASAAS_WEBHOOK_TOKEN ?? "").trim();
+  return { apiUrl, apiKey, webhookToken, problemaToken, ambiente: ambienteAsaas(apiUrl) };
 }
 
 /** Cliente da API do Asaas, ou null se ainda não estiver configurado (aí o "Pagar" volta a ser pelo WhatsApp). */
@@ -39,6 +48,7 @@ export type StatusAsaas =
       erro?: string;
       pixAtiva: boolean;
       tokenAviso: boolean;
+      problemaToken: string | null;
       urlAviso: string;
       publicado: boolean;
       aviso: { ligado: boolean; interrompido: boolean } | null;
@@ -50,7 +60,7 @@ export async function statusAsaas(): Promise<StatusAsaas> {
   const a = asaas();
   if (!c || !a) return { configurado: false };
   const urlAviso = urlDoAviso();
-  const base = { configurado: true as const, ambiente: c.ambiente, tokenAviso: c.webhookToken !== null, urlAviso, publicado: urlAviso.startsWith("https://") };
+  const base = { configurado: true as const, ambiente: c.ambiente, tokenAviso: c.webhookToken !== null, problemaToken: c.problemaToken, urlAviso, publicado: urlAviso.startsWith("https://") };
   try {
     const [conta, pix, hooks] = await Promise.all([a.statusConta(), a.chavesPix().catch(() => ({ data: [] })), a.listarWebhooks().catch(() => [])]);
     const meu = hooks.find((w) => w.url === urlAviso);

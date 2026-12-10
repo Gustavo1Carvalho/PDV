@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { ArrowRightIcon, PlusIcon, PrinterIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -109,6 +110,8 @@ function Painel({ titulo, children, className }: { titulo?: string; children: Re
 }
 
 export default function DesignPage() {
+  // Só no computador de quem programa (npm run dev): no site publicado não existe.
+  if (process.env.NODE_ENV === "production") notFound();
   const ticket = Math.round(RESUMO.faturamento / RESUMO.vendas);
   const ticketAnterior = Math.round(RESUMO.faturamentoAnterior / RESUMO.vendasAnterior);
   const margemAtual = RESUMO.lucro / RESUMO.faturamento;

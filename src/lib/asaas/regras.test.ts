@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  problemaTokenAviso,
   ambienteAsaas,
   cobrancaAberta,
   dataDoPagamento,
@@ -95,5 +96,25 @@ describe("configuração e segurança", () => {
     expect(idAsaasValido("../customers")).toBe(false);
     expect(idAsaasValido("pay_1?x=1")).toBe(false);
     expect(idAsaasValido(42)).toBe(false);
+  });
+});
+
+describe("senha dos avisos (ASAAS_WEBHOOK_TOKEN)", () => {
+  const boa = "ExemploFalsoDeSenha2Avisos9Teste".repeat(2); // 64 letras e números (valor falso)
+
+  it("aceita 64 letras e números, mesmo com espaço ou quebra de linha nas pontas", () => {
+    expect(problemaTokenAviso(boa)).toBeNull();
+    expect(problemaTokenAviso(`  ${boa}\n`)).toBeNull();
+    expect(problemaTokenAviso("a".repeat(32))).toBeNull();
+    expect(problemaTokenAviso("a".repeat(255))).toBeNull();
+  });
+
+  it("explica o que está errado: vazio, espaços no meio, curto ou acima de 255", () => {
+    expect(problemaTokenAviso(undefined)).toMatch(/Falta o ASAAS_WEBHOOK_TOKEN/);
+    expect(problemaTokenAviso("   ")).toMatch(/Falta o ASAAS_WEBHOOK_TOKEN/);
+    expect(problemaTokenAviso(`${boa.slice(0, 30)} ${boa.slice(30)}`)).toMatch(/espaços/);
+    expect(problemaTokenAviso(`${boa}\n${boa}`)).toMatch(/quebras de linha/);
+    expect(problemaTokenAviso("abc123")).toMatch(/curto: tem 6 caracteres, o mínimo é 32/);
+    expect(problemaTokenAviso("a".repeat(256))).toMatch(/passa do limite do Asaas: tem 256 caracteres, o máximo é 255/);
   });
 });

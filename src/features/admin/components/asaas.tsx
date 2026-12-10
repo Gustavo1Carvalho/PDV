@@ -77,7 +77,7 @@ export function StatusAsaasCard({ s }: { s: StatusAsaas }) {
                 ? "Aviso automático ligado."
                 : "Aviso automático cadastrado, mas desligado."}
         </Linha>
-        {!s.tokenAviso && <Linha ok={false}>Falta o ASAAS_WEBHOOK_TOKEN (pelo menos 32 letras e números) nas variáveis do servidor.</Linha>}
+        {!s.tokenAviso && <Linha ok={false}>{s.problemaToken ?? "Falta o ASAAS_WEBHOOK_TOKEN nas variáveis do servidor."}</Linha>}
       </ul>
       <FormAlert>{erro}</FormAlert>
       {s.publicado && !avisoOk && (

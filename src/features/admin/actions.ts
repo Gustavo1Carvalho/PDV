@@ -295,7 +295,10 @@ export async function ligarAvisoAsaas(): Promise<Resultado<{ url: string }>> {
   const cfg = configAsaas();
   const a = asaas();
   if (!cfg || !a) return { ok: false, erro: "O Asaas não está configurado (ASAAS_API_KEY e ASAAS_API_URL)." };
-  if (!cfg.webhookToken) return { ok: false, erro: "Falta o ASAAS_WEBHOOK_TOKEN (pelo menos 32 letras e números) nas variáveis do servidor." };
+  // Confere a senha antes de mandar ao Asaas (ele recusa acima de 255 caracteres).
+  if (cfg.problemaToken || !cfg.webhookToken) {
+    return { ok: false, erro: `${cfg.problemaToken ?? "Falta o ASAAS_WEBHOOK_TOKEN nas variáveis do servidor."} Troque a variável no Netlify e publique de novo.` };
+  }
   const url = urlDoAviso();
   if (!url.startsWith("https://")) return { ok: false, erro: "O aviso automático só pode ser ligado com o sistema publicado (endereço https)." };
   try {

@@ -103,6 +103,28 @@ export function asaasPermitido(o: { supabaseUrl: string | undefined; apiUrl: str
   return ambienteAsaas(o.apiUrl) === "producao" && !o.apiKey.startsWith("$aact_hmlg_");
 }
 
+/** Limites da senha dos avisos (ASAAS_WEBHOOK_TOKEN): o Asaas aceita até 255. */
+export const TOKEN_AVISO_MIN = 32;
+export const TOKEN_AVISO_MAX = 255;
+
+/**
+ * O que está errado com a senha dos avisos, em português, ou null se está boa.
+ * Espaços e quebras de linha nas pontas (comuns ao copiar e colar) são
+ * ignorados; no meio, são erro.
+ */
+export function problemaTokenAviso(valor: string | undefined | null): string | null {
+  const t = (valor ?? "").trim();
+  if (!t) return "Falta o ASAAS_WEBHOOK_TOKEN nas variáveis do servidor.";
+  if (/\s/.test(t)) return "O ASAAS_WEBHOOK_TOKEN tem espaços ou quebras de linha no meio. Use só letras e números, sem espaços.";
+  if (t.length < TOKEN_AVISO_MIN) {
+    return `O ASAAS_WEBHOOK_TOKEN está curto: tem ${t.length} caracteres, o mínimo é ${TOKEN_AVISO_MIN}. Use uma senha de 64 letras e números.`;
+  }
+  if (t.length > TOKEN_AVISO_MAX) {
+    return `O ASAAS_WEBHOOK_TOKEN passa do limite do Asaas: tem ${t.length} caracteres, o máximo é ${TOKEN_AVISO_MAX}. Use uma senha de 64 letras e números.`;
+  }
+  return null;
+}
+
 /** Compara o token do aviso sem vazar nada pelo tempo de resposta. */
 export function tokenIgual(recebido: string | null | undefined, esperado: string): boolean {
   if (!recebido || !esperado) return false;
