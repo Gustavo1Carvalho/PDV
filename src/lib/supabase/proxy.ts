@@ -9,12 +9,29 @@ const SO_DESLOGADO = ["/entrar", "/cadastrar"];
 
 const comeca = (path: string, rotas: string[]) => rotas.some((r) => path === r || path.startsWith(`${r}/`));
 
+const MANUTENCAO = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Balcão PDV · em manutenção</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.5rem;line-height:1.5"><h1 style="font-size:1.5rem">Balcão PDV em manutenção</h1><p>Estamos ajustando o sistema. Tente de novo em alguns minutos.</p></body></html>`;
+
+/**
+ * Sem as variáveis do Supabase no servidor: no site publicado BLOQUEIA tudo
+ * (página de manutenção, 503) — nunca deixa abrir as telas sem conferir o
+ * login. No computador de quem programa deixa passar, para a tela explicar o
+ * que falta no .env.local.
+ */
+export function semConfiguracao(request: NextRequest, ambiente: string | undefined = process.env.NODE_ENV) {
+  if (ambiente !== "production") return NextResponse.next({ request });
+  console.error("[proxy] Variáveis do Supabase ausentes no servidor (confira as variáveis do Netlify e publique de novo). Site em manutenção.");
+  return new NextResponse(MANUTENCAO, {
+    status: 503,
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "retry-after": "300" },
+  });
+}
+
 /**
  * Renova a sessão do Supabase a cada requisição (grava os cookies novos na
  * resposta) e redireciona de forma otimista quem não está logado.
  */
 export async function atualizarSessao(request: NextRequest) {
-  if (!supabaseConfigurado()) return NextResponse.next({ request });
+  if (!supabaseConfigurado()) return semConfiguracao(request);
 
   let response = NextResponse.next({ request });
   const env = publicEnv();

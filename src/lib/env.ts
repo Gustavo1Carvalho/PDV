@@ -29,7 +29,7 @@ export function publicEnv(): PublicEnv {
   if (!r.success) {
     const faltando = r.error.issues.map((i) => i.path.join(".")).join(", ");
     throw new Error(
-      `Variáveis de ambiente ausentes ou inválidas: ${faltando}. Preencha o arquivo .env.local (veja .env.example) e reinicie o servidor.`,
+      `Variáveis de ambiente ausentes ou inválidas: ${faltando}. No computador: preencha o .env.local (veja .env.example) e reinicie. No site publicado: confira as variáveis no Netlify e publique de novo.`,
     );
   }
   return r.data;
