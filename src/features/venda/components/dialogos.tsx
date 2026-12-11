@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { CopyIcon, PrinterIcon, SearchIcon, UserPlusIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/shared/kbd";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/shared/currency-input";
@@ -227,6 +228,14 @@ export function CupomDialog({ cupom, troco, onNovaVenda }: { cupom: CupomDados |
 
   const imprimir = () => imprimirCupom(impressora.largura);
 
+  // Cursor em "Nova venda" sempre que um cupom aparece (Enter começa a próxima venda),
+  // inclusive quando ele é aberto de novo pelo F8.
+  useEffect(() => {
+    if (!cupom) return;
+    const id = requestAnimationFrame(() => botaoNova.current?.focus());
+    return () => cancelAnimationFrame(id);
+  }, [cupom]);
+
   // Impressão automática (Configurações → Impressora deste caixa), uma vez por cupom.
   useEffect(() => {
     if (cupom && impressora.automatica && impresso.current !== cupom) {
@@ -270,7 +279,7 @@ export function CupomDialog({ cupom, troco, onNovaVenda }: { cupom: CupomDados |
                 <Button variant="outline" onClick={imprimir}><PrinterIcon /> Imprimir</Button>
                 <Button variant="outline" onClick={copiar}><CopyIcon /> Copiar</Button>
               </div>
-              <Button ref={botaoNova} onClick={onNovaVenda}>Nova venda</Button>
+              <Button ref={botaoNova} onClick={onNovaVenda}>Nova venda <Kbd className="pointer-coarse:hidden">Enter</Kbd></Button>
             </DialogFooter>
           </div>
         )}

@@ -20,7 +20,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 
 async function ShellComDados({ children }: { children: React.ReactNode }) {
   const { loja, lojas, nome, usuario } = await exigirLoja();
-  const [situacao, admin] = await Promise.all([getSituacao(loja.id), ehAdminSaas()]);
+  const [situacao, admin] = await Promise.all([getSituacao(loja.id), ehAdminSaas().catch(() => false)]); // o link do admin não vale derrubar a tela
   const podeVerAssinatura = temPapel(loja.papel, "gerente");
 
   const dados: ShellDados = {

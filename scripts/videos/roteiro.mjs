@@ -223,9 +223,9 @@ export const CAPITULOS = [
       d: "Produto vendido por quilo pede o peso na hora.",
       e: "Para dar desconto, clique em Desconto. Aqui, dois reais.",
       f: "Para receber, clique em Finalizar venda, ou aperte F4.",
-      g: "Uma parte no Pix: escolha Pix, digite o valor e clique em Dividir.",
-      h: "O resto em dinheiro: digite quanto o cliente entregou e veja o troco.",
-      i: "Finalize. A venda fica registrada e o caixa já está pronto para o próximo cliente.",
+      g: "Uma parte no Pix: escolha Pix, clique em Dividir o pagamento, digite o valor e adicione.",
+      h: "O resto em dinheiro: toque na nota que o cliente entregou e o troco aparece grande.",
+      i: "Finalize, ou aperte Enter. A venda fica registrada e o caixa já está pronto para o próximo cliente.",
     },
     async preparar({ page }) {
       await page.goto("/vender");
@@ -268,13 +268,14 @@ export const CAPITULOS = [
       const dlg = p.getByRole("dialog");
       await a.falar(f.g, async () => {
         await a.clicar(dlg.getByRole("radio", { name: "Pix" }));
+        await a.clicar(dlg.getByRole("button", { name: /Dividir o pagamento/ }));
         await a.valor(dlg.getByLabel(/Valor em pix/i), 2000);
-        await a.clicar(dlg.getByRole("button", { name: "Dividir" }));
+        await a.clicar(dlg.getByRole("button", { name: "Adicionar parte" }));
       });
       await a.falar(f.h, async () => {
         await a.clicar(dlg.getByRole("radio", { name: "Dinheiro" }));
-        await a.valor(dlg.getByLabel("Valor recebido"), 10000);
-        await a.apontar(dlg.getByText("Troco", { exact: true }));
+        await a.clicar(dlg.getByRole("group", { name: "Notas recebidas" }).getByRole("button", { name: /R\$\s100$/ }));
+        await a.apontar(dlg.getByRole("status").filter({ hasText: "Troco" }));
       });
       await a.falar(f.i, async () => {
         await a.clicar(dlg.getByRole("button", { name: /Finalizar venda/ }));

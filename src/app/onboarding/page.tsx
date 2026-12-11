@@ -39,7 +39,7 @@ export default function OnboardingPage() {
 async function Conteudo() {
   const ctx = await getContexto();
   if (ctx.lojas.length) redirect("/painel");
-  if (await ehAdminSaas()) redirect("/admin");
+  if (await ehAdminSaas().catch(() => false)) redirect("/admin");
 
   // Funcionário desativado, sem outra loja
   const desativadas = await meusAcessosDesativados();

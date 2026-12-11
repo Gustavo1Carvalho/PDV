@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { publicEnv, supabaseConfigurado } from "@/lib/env";
+import { fetchResiliente } from "./fetch-resiliente";
 
 /** Rotas que exigem login (checagem otimista; a autorização real é no servidor e no RLS). */
 const PROTEGIDAS = ["/painel", "/vender", "/caixa", "/vendas", "/produtos", "/clientes", "/relatorios", "/configuracoes", "/onboarding", "/redefinir-senha"];
@@ -36,6 +37,7 @@ export async function atualizarSessao(request: NextRequest) {
   let response = NextResponse.next({ request });
   const env = publicEnv();
   const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+    global: { fetch: fetchResiliente() },
     cookies: {
       getAll() {
         return request.cookies.getAll();

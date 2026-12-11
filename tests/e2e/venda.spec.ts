@@ -106,6 +106,14 @@ test("venda completa no comércio, do caixa ao fechamento", async ({ page }, inf
     await page.getByRole("button", { name: "Cadastrar e adicionar" }).click();
     await expect(carrinho.getByText("Biscoito E2E 140 g")).toBeVisible({ timeout: 15_000 });
 
+    // ── Atalhos com a busca vazia: + e − mudam o último item, Delete tira ─
+    await busca.focus();
+    await page.keyboard.press("+");
+    await expect(carrinho.getByText(/^2 un ×/)).toBeVisible();
+    await page.keyboard.press("-");
+    await expect(carrinho.getByText(/^2 un ×/)).toBeHidden();
+    await expect(busca).toHaveValue("");
+
     // ── Produto a quilo ───────────────────────────────────────────────────
     await page.getByRole("button", { name: /Banana prata/ }).click();
     await page.getByLabel("Peso (kg)").fill("1,250");
@@ -120,29 +128,60 @@ test("venda completa no comércio, do caixa ao fechamento", async ({ page }, inf
     await expect(page.getByRole("complementary", { name: "Carrinho" }).getByText("Biscoito E2E 140 g")).toBeVisible({ timeout: 20_000 });
 
     // ── Pagar em dinheiro com troco ───────────────────────────────────────
+    // Só teclado: F4, tecla 2 (Dinheiro), nota de R$ 100 e Enter.
     await page.keyboard.press("F4");
     await expect(page.getByRole("heading", { name: "Pagamento" })).toBeVisible();
-    await page.getByRole("radio", { name: "Dinheiro" }).click();
-    await page.getByLabel("Valor recebido").click();
-    await page.keyboard.type("10000");
-    await page.getByRole("button", { name: /Finalizar venda/ }).click();
+    await page.keyboard.press("2");
+    await expect(page.getByRole("radio", { name: "Dinheiro" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByLabel("Valor recebido")).toBeFocused();
+    await expect(page.getByLabel("Valor em dinheiro")).toBeHidden(); // só aparece ao dividir
+    await page.getByRole("group", { name: "Notas recebidas" }).getByRole("button", { name: brl("R$ 100") }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Troco" })).toContainText(brl("R$ 50,07"));
+    await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "Venda nº 1 finalizada" })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(brl("Troco R$ 50,07"))).toBeVisible();
     await expect(page.getByLabel(/Cupom para bobina/)).toContainText("CUPOM NÃO FISCAL");
-    await page.getByRole("button", { name: "Nova venda" }).click();
+    await expect(page.getByRole("button", { name: /Nova venda/ })).toBeFocused();
+    await page.keyboard.press("Enter"); // Enter no cupom: nova venda
+    await expect(page.getByRole("heading", { name: "Venda nº 1 finalizada" })).toBeHidden();
     await expect(page.getByText("Carrinho vazio")).toBeVisible();
+
+    // F8 mostra de novo o último cupom
+    await page.keyboard.press("F8");
+    await expect(page.getByRole("heading", { name: "Venda nº 1 finalizada" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Nova venda/ })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name: "Venda nº 1 finalizada" })).toBeHidden();
 
     // ── Queda de internet: não perde e não duplica ────────────────────────
     await busca.fill("café");
     await busca.press("Enter");
     await page.keyboard.press("F4");
-    await page.getByRole("radio", { name: "Pix" }).click();
+    await page.keyboard.press("1");
+    await expect(page.getByRole("radio", { name: "Pix" })).toHaveAttribute("aria-checked", "true");
     await page.context().setOffline(true);
     await page.getByRole("button", { name: /Finalizar venda/ }).click();
     await expect(page.getByText("Sem conexão com o servidor.")).toBeVisible();
     await page.context().setOffline(false);
+
+    // A internet volta, mas a resposta se perde depois que o servidor já gravou a venda.
+    let perdeu = false;
+    await page.route("**/*", async (route) => {
+      if (!perdeu && route.request().method() === "POST" && route.request().headers()["next-action"]) {
+        perdeu = true;
+        await route.fetch(); // o servidor recebe e registra
+        return route.abort("connectionreset"); // …e a resposta não chega na tela
+      }
+      return route.continue();
+    });
+    await page.getByRole("button", { name: /Tentar de novo/ }).click();
+    await expect(page.getByText("O sistema não respondeu a tempo.")).toBeVisible({ timeout: 20_000 });
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+
+    // Tentar de novo não duplica: o sistema reconhece a mesma venda.
     await page.getByRole("button", { name: /Tentar de novo/ }).click();
     await expect(page.getByRole("heading", { name: "Venda nº 2 finalizada" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("Esta venda já estava registrada")).toBeVisible();
     await page.getByRole("button", { name: "Nova venda" }).click();
     const { count } = await admin.from("vendas").select("id", { count: "exact", head: true }).eq("loja_id", lojaId!);
     expect(count).toBe(2);

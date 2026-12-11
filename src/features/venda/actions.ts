@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { exigirLoja } from "@/lib/auth";
 import { somenteDigitos, validarTelefone } from "@/lib/br";
-import { mensagemDoBanco } from "@/lib/erros";
+import { falhaPassageira, mensagemDoBanco } from "@/lib/erros";
 import { SEGMENTO_INFO } from "@/lib/segmentos";
 import { createClient } from "@/lib/supabase/server";
 import type { PedidoVenda } from "./carrinho";
@@ -23,7 +23,8 @@ export type ResultadoVenda =
       avisoCredito: string | null;
       cupom: CupomDados;
     }
-  | { ok: false; erro: string };
+  /** passageira: o banco não respondeu; a tela oferece "Tentar de novo" (a chave evita duplicar) */
+  | { ok: false; erro: string; passageira?: boolean };
 
 /**
  * Finaliza a venda. O banco recalcula preços, numera, baixa estoque e
@@ -36,7 +37,10 @@ export async function finalizarVenda(pedido: PedidoVenda): Promise<ResultadoVend
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("finalizar_venda", { p_venda: pedido });
+  const { data, error, status } = await supabase.rpc("finalizar_venda", { p_venda: pedido });
+  // Fica no registro do servidor (Netlify → Functions) para investigar falhas. Sem dados da venda.
+  if (error) console.error("[finalizar_venda] erro do banco", { code: error.code, message: error.message, details: error.details, hint: error.hint });
+  if (error && falhaPassageira(error, status)) return { ok: false, erro: "O sistema não respondeu a tempo.", passageira: true };
   if (error || !data) return { ok: false, erro: mensagemDoBanco(error, "Não foi possível registrar a venda. Tente de novo.") };
 
   const r = data as { venda_id: string; numero: number; troco_centavos: number; repetida: boolean; avisos: { produto: string; estoque: number }[]; aviso_credito?: string | null };

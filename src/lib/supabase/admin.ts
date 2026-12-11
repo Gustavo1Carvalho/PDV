@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { publicEnv } from "@/lib/env";
 import { serverEnv } from "@/lib/env.server";
 import type { Database } from "@/types/database";
+import { fetchResiliente } from "./fetch-resiliente";
 
 /**
  * Cliente com a chave SECRETA: ignora o RLS. Use só em código de servidor que
@@ -12,5 +13,6 @@ import type { Database } from "@/types/database";
 export function createAdminClient() {
   return createClient<Database>(publicEnv().NEXT_PUBLIC_SUPABASE_URL, serverEnv().SUPABASE_SECRET_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: fetchResiliente() },
   });
 }

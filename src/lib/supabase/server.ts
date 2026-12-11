@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { publicEnv } from "@/lib/env";
 import type { Database } from "@/types/database";
+import { fetchResiliente } from "./fetch-resiliente";
 
 /**
  * Cliente Supabase do servidor, agindo COMO o usuário logado (respeita o RLS).
@@ -18,6 +19,7 @@ export async function createClient() {
   const cookieStore = await cookies();
   const env = publicEnv();
   return createServerClient<Database>(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+    global: { fetch: fetchResiliente() },
     cookies: {
       getAll() {
         return cookieStore.getAll();

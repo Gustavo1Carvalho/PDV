@@ -26,6 +26,19 @@ export function formatQuantidade(milesimos: number, unidade: Unidade, { sufixo =
   return sufixo ? `${corpo} ${SUFIXO[unidade]}` : corpo;
 }
 
+const fmt1 = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+
+/**
+ * Versão curta para cartões apertados: no máximo 1 casa ("25,616 kg" → "25,6 kg").
+ * Quantidade pequena que viraria "0" mantém as 3 casas, para não parecer zerada.
+ */
+export function formatQuantidadeCurta(milesimos: number, unidade: Unidade): string {
+  if (!isFracionavel(unidade)) return formatQuantidade(milesimos, unidade);
+  const valor = milesimos / MIL;
+  if (valor !== 0 && Math.abs(valor) < 0.05) return formatQuantidade(milesimos, unidade);
+  return `${fmt1.format(valor).replace("-", MINUS)} ${SUFIXO[unidade]}`;
+}
+
 /** "1,250" → 1250; "3" → 3000; "0,5" → 500. Retorna null se inválido ou com mais de 3 casas. */
 export function parseQuantidade(input: string): number | null {
   const s = input.trim().replace(/\s/g, "");

@@ -58,3 +58,9 @@ export type ResumoCaixa = {
 
 /** Fiado recebido no caixa numa forma (entra na conferência da maquininha/Pix). */
 export const recebidoNaForma = (resumo: Pick<ResumoCaixa, "recebimentos">, forma: FormaPagamento) => resumo.recebimentos?.por_forma[forma] ?? 0;
+
+/** Notas que o cliente costuma entregar: as 3 primeiras acima do valor (ex.: R$ 47,30 → R$ 50, R$ 100, R$ 200). */
+export function notasSugeridas(valor: number): number[] {
+  const notas = [500, 1_000, 2_000, 5_000, 10_000, 20_000];
+  return notas.filter((n) => n > valor).slice(0, 3);
+}

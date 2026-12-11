@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { caixasParaUnidades, formatQuantidade, litrosPorValor, parseQuantidade } from "./quantity";
+import { caixasParaUnidades, formatQuantidade, formatQuantidadeCurta, litrosPorValor, parseQuantidade } from "./quantity";
 
 describe("parseQuantidade", () => {
   it.each([
@@ -46,5 +46,22 @@ describe("caixasParaUnidades (distribuidora)", () => {
 
   it("recusa unidades por caixa inválidas", () => {
     expect(() => caixasParaUnidades(1000, 0)).toThrow(RangeError);
+  });
+});
+
+describe("formatQuantidadeCurta (cartão da venda)", () => {
+  it("quilo e litro com 1 casa", () => {
+    expect(formatQuantidadeCurta(25_616, "KG")).toBe("25,6 kg");
+    expect(formatQuantidadeCurta(3_000, "KG")).toBe("3 kg");
+    expect(formatQuantidadeCurta(1_250, "L")).toBe("1,3 L");
+  });
+  it("unidade continua inteira", () => {
+    expect(formatQuantidadeCurta(12_000, "UN")).toBe("12 un");
+  });
+  it("pouquinho não vira zero", () => {
+    expect(formatQuantidadeCurta(40, "KG")).toBe("0,040 kg");
+  });
+  it("negativo com o sinal de menos", () => {
+    expect(formatQuantidadeCurta(-2_500, "KG")).toBe("−2,5 kg");
   });
 });

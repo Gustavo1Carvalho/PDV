@@ -1,12 +1,12 @@
 "use client";
 
-import { forwardRef, useMemo, useState } from "react";
-import { ScanBarcodeIcon } from "lucide-react";
+import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeftIcon, ChevronRightIcon, ScanBarcodeIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Kbd } from "@/components/shared/kbd";
 import { formatBRL } from "@/lib/money";
-import { formatQuantidade } from "@/lib/quantity";
+import { formatQuantidadeCurta } from "@/lib/quantity";
 import { cn } from "@/lib/utils";
 import { economiaCaixa } from "../carrinho";
 import type { Categoria, ProdutoVenda } from "../tipos";
@@ -90,7 +90,7 @@ export const Catalogo = forwardRef<
       </div>
 
       {usadas.length > 1 && (
-        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="toolbar" aria-label="Categorias">
+        <Categorias>
           {[{ id: null, nome: "Todas" }, ...usadas].map((c) => (
             <button
               key={c.id ?? "todas"}
@@ -105,7 +105,7 @@ export const Catalogo = forwardRef<
               {c.nome}
             </button>
           ))}
-        </div>
+        </Categorias>
       )}
 
       {filtrados.length ? (
@@ -131,6 +131,47 @@ export const Catalogo = forwardRef<
   );
 });
 
+/** Faixa de categorias que rola para o lado, com setas quando há mais do que cabe. */
+function Categorias({ children }: { children: React.ReactNode }) {
+  const faixa = useRef<HTMLDivElement>(null);
+  const [lados, setLados] = useState({ esquerda: false, direita: false });
+
+  useEffect(() => {
+    const el = faixa.current;
+    if (!el) return;
+    const medir = () => setLados({ esquerda: el.scrollLeft > 4, direita: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+    medir();
+    el.addEventListener("scroll", medir, { passive: true });
+    const obs = new ResizeObserver(medir);
+    obs.observe(el);
+    return () => {
+      el.removeEventListener("scroll", medir);
+      obs.disconnect();
+    };
+  }, []);
+
+  const rolar = (sentido: 1 | -1) => faixa.current?.scrollBy({ left: sentido * faixa.current.clientWidth * 0.7, behavior: "smooth" });
+  const seta = "absolute top-0 flex h-9 w-12 items-center text-muted-foreground hover:text-foreground pointer-coarse:h-11";
+
+  return (
+    <div className="relative">
+      <div ref={faixa} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" role="toolbar" aria-label="Categorias">
+        {children}
+      </div>
+      {lados.esquerda && (
+        <button type="button" tabIndex={-1} aria-hidden onClick={() => rolar(-1)} className={cn(seta, "left-0 justify-start bg-gradient-to-r from-background from-40% to-transparent")}>
+          <ChevronLeftIcon className="size-5" />
+        </button>
+      )}
+      {lados.direita && (
+        <button type="button" tabIndex={-1} aria-hidden onClick={() => rolar(1)} className={cn(seta, "right-0 justify-end bg-gradient-to-l from-background from-40% to-transparent")}>
+          <ChevronRightIcon className="size-5" />
+        </button>
+      )}
+    </div>
+  );
+}
+
 function Tile({ p, mostrarCaixa, onClick, onCaixa }: { p: ProdutoVenda; mostrarCaixa: boolean; onClick: () => void; onCaixa?: () => void }) {
   // Estoque nunca contado: não mostra nada (vermelho só quando zerou de verdade).
   const mostraEstoque = p.controlaEstoque && p.estoqueContado;
@@ -148,20 +189,20 @@ function Tile({ p, mostrarCaixa, onClick, onCaixa }: { p: ProdutoVenda; mostrarC
         className="flex flex-1 flex-col justify-between gap-2 p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:ring-inset active:scale-[0.98]"
       >
         <span className="line-clamp-2 text-sm leading-snug font-medium">{p.nome}</span>
-        <span className="flex items-end justify-between gap-2">
-          <span className="num text-base font-semibold">
+        <span className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
+          <span className="num text-base font-semibold whitespace-nowrap">
             {formatBRL(p.preco)}
             {p.unidade !== "UN" && <span className="text-xs font-normal text-muted-foreground">/{p.unidade.toLowerCase()}</span>}
           </span>
           {mostraEstoque && (
             <span
               className={cn(
-                "num rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground",
+                "num rounded-md px-1.5 py-0.5 text-[11px] whitespace-nowrap text-muted-foreground",
                 baixo && "bg-warning-soft font-medium text-warning",
                 semEstoque && "bg-negative-soft font-medium text-negative",
               )}
             >
-              {semEstoque ? "sem estoque" : formatQuantidade(p.estoque, p.unidade)}
+              {semEstoque ? "sem estoque" : formatQuantidadeCurta(p.estoque, p.unidade)}
             </span>
           )}
         </span>

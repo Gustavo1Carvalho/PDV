@@ -64,9 +64,12 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
   const [camera, setCamera] = useState(false);
   const [codigoNovo, setCodigoNovo] = useState<string | null>(null);
   const [cupom, setCupom] = useState<{ dados: CupomDados; troco: number } | null>(null);
+  /** último cupom desta tela, para mostrar de novo com F8 */
+  const [ultimoCupom, setUltimoCupom] = useState<CupomDados | null>(null);
   const [enviando, startEnvio] = useTransition();
   const [erroVenda, setErroVenda] = useState<string | null>(null);
-  const [falhaRede, setFalhaRede] = useState(false);
+  /** rede: o computador está sem internet; servidor: o sistema não respondeu (dá para tentar de novo) */
+  const [falha, setFalha] = useState<"rede" | "servidor" | null>(null);
 
   const t = totais(venda);
   const limite = limiteDesconto(t.subtotal, config.papel, config.descontoMaxOperador);
@@ -178,14 +181,14 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
     if (venda.entrega.ativa && !venda.entrega.endereco.trim()) return toast.error("Informe o endereço de entrega.");
     if (t.desconto > limite) return toast.error("Desconto acima do seu limite.");
     setErroVenda(null);
-    setFalhaRede(false);
+    setFalha(null);
     setPagando(true);
   }
 
   function confirmar(pagamentos: Pagamento[]) {
     setErroVenda(null);
     if (typeof navigator !== "undefined" && !navigator.onLine) {
-      setFalhaRede(true);
+      setFalha("rede");
       return;
     }
     const pedido = montarPedido(config.lojaId, venda, pagamentos);
@@ -193,20 +196,21 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
       try {
         const r = await finalizarVenda(pedido);
         if (!r.ok) {
-          setFalhaRede(false);
-          setErroVenda(r.erro);
+          setFalha(r.passageira ? "servidor" : null);
+          setErroVenda(r.passageira ? null : r.erro);
           return;
         }
         atualizar(() => VENDA_VAZIA);
         setPagando(false);
-        setFalhaRede(false);
+        setFalha(null);
         setCupom({ dados: r.cupom, troco: r.troco });
+        setUltimoCupom(r.cupom);
         if (r.repetida) toast.info("Esta venda já estava registrada", { description: "A conexão caiu antes da confirmação. Nada foi duplicado." });
         if (r.avisoCredito) toast.warning("Venda acima do limite de crédito", { description: r.avisoCredito, duration: 10_000 });
         for (const a of r.avisos) toast.warning(`Estoque negativo: ${a.produto}`, { description: `Saldo agora: ${a.estoque}` });
       } catch {
         // Sem resposta do servidor: o carrinho e a chave continuam guardados.
-        setFalhaRede(true);
+        setFalha(typeof navigator !== "undefined" && !navigator.onLine ? "rede" : "servidor");
       }
     });
   }
@@ -215,6 +219,43 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
   useHotkey("F2", () => focarBusca());
   useHotkey("F4", () => !algumDialogo && abrirPagamento());
   useHotkey("Escape", () => !algumDialogo && venda.linhas.length > 0 && setCancelando(true));
+  useHotkey("F6", () => !algumDialogo && setClienteAberto(true));
+  useHotkey("F7", () => !algumDialogo && venda.linhas.length > 0 && setDescontoAberto(true));
+  useHotkey("F8", () => {
+    if (algumDialogo) return;
+    if (ultimoCupom) setCupom({ dados: ultimoCupom, troco: 0 });
+    else toast("Nenhuma venda feita nesta tela ainda.");
+  });
+
+  // + / − mudam a quantidade do último item; Delete tira o último item.
+  // Só com a busca vazia (ou fora de um campo), para não atrapalhar a digitação.
+  const ultima = venda.linhas.at(-1);
+  function maisUm(l: Linha) {
+    const p = catalogo.produtos.find((x) => x.id === l.produtoId);
+    const base = l.modo === "CX" ? MIL * (l.unidadesCaixa ?? 1) : MIL;
+    if (!p || estoqueOk(p, base)) atualizar((v) => alterarQuantidade(v, l.uid, l.quantidade + MIL));
+  }
+  const editavel = (l: Linha) => !l.combustivel && !l.etiqueta && !(isFracionavel(l.unidade) && l.modo === "UN");
+  const teclasCarrinho = useRef<(e: KeyboardEvent) => void>(() => {});
+  useEffect(() => {
+    teclasCarrinho.current = (e) => {
+      if (algumDialogo || e.ctrlKey || e.altKey || e.metaKey || !["+", "-", "Delete"].includes(e.key)) return;
+      const alvo = e.target as HTMLElement | null;
+      const campo = alvo?.closest("input, textarea, select, [contenteditable=true]");
+      if (campo && !(campo === busca.current && busca.current.value === "")) return;
+      if (!ultima) return;
+      e.preventDefault();
+      if (e.key === "Delete") atualizar((v) => remover(v, ultima.uid));
+      else if (!editavel(ultima)) toast("Este item não muda com + e −.", { description: "Toque no item para corrigir." });
+      else if (e.key === "+") maisUm(ultima);
+      else atualizar((v) => alterarQuantidade(v, ultima.uid, ultima.quantidade - MIL));
+    };
+  });
+  useEffect(() => {
+    const ouvir = (e: KeyboardEvent) => teclasCarrinho.current(e);
+    window.addEventListener("keydown", ouvir);
+    return () => window.removeEventListener("keydown", ouvir);
+  }, []);
 
   const painelExtras = (
     <div className="flex flex-col gap-2">
@@ -279,7 +320,7 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
 
   return (
     <div
-      className="grid gap-4 pb-24 lg:grid-cols-[minmax(0,1fr)_minmax(360px,420px)] lg:pb-0"
+      className="grid grid-cols-[minmax(0,1fr)] gap-4 pb-24 lg:grid-cols-[minmax(0,1fr)_minmax(360px,420px)] lg:pb-0"
       onPointerUp={(e) => {
         // Tocou fora de um campo: devolve o foco à busca (para o leitor).
         const alvo = e.target as HTMLElement;
@@ -303,7 +344,7 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
       </div>
 
       {/* ── Carrinho ─────────────────────────────────────────────────────── */}
-      <aside id="carrinho" className="flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-card lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:self-start" aria-label="Carrinho">
+      <aside id="carrinho" className="flex min-w-0 flex-col gap-4 rounded-2xl border bg-card p-4 shadow-card lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:self-start" aria-label="Carrinho">
         <BigTotal value={t.total} detail={`${venda.linhas.length} ${venda.linhas.length === 1 ? "item" : "itens"}`} />
 
         <div className="-mx-2 min-h-32 flex-1 overflow-y-auto border-y py-1">
@@ -314,11 +355,7 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
                   key={l.uid}
                   linha={l}
                   onMenos={() => atualizar((v) => alterarQuantidade(v, l.uid, l.quantidade - MIL))}
-                  onMais={() => {
-                    const p = catalogo.produtos.find((x) => x.id === l.produtoId);
-                    const base = l.modo === "CX" ? MIL * (l.unidadesCaixa ?? 1) : MIL;
-                    if (!p || estoqueOk(p, base)) atualizar((v) => alterarQuantidade(v, l.uid, l.quantidade + MIL));
-                  }}
+                  onMais={() => maisUm(l)}
                   onPeso={() => {
                     const p = catalogo.produtos.find((x) => x.id === l.produtoId);
                     if (p) setPeso({ produto: p, uid: l.uid, inicial: l.quantidade });
@@ -351,6 +388,7 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
             Cancelar <Kbd>Esc</Kbd>
           </Button>
         </div>
+        <LegendaAtalhos />
       </aside>
 
       {/* Celular/tablet em pé: total e finalizar sempre à mão. */}
@@ -413,7 +451,7 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
         gerente={config.papel !== "operador"}
         enviando={enviando}
         erro={erroVenda}
-        falhaRede={falhaRede}
+        falha={falha}
         onConfirmar={confirmar}
         onClose={() => setPagando(false)}
       />
@@ -442,6 +480,27 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/** Linha discreta com os atalhos (só em quem tem teclado: some no toque). */
+function LegendaAtalhos() {
+  const atalhos: [string, string][] = [
+    ["F2", "buscar"],
+    ["F6", "cliente"],
+    ["F7", "desconto"],
+    ["F8", "último cupom"],
+    ["+ −", "quantidade"],
+    ["Del", "tira o último"],
+  ];
+  return (
+    <p className="-mt-1 hidden flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground lg:flex pointer-coarse:hidden" aria-label="Atalhos do teclado">
+      {atalhos.map(([tecla, o]) => (
+        <span key={tecla} className="flex items-center gap-1">
+          <Kbd>{tecla}</Kbd> {o}
+        </span>
+      ))}
+    </p>
   );
 }
 

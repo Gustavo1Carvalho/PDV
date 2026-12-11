@@ -88,7 +88,9 @@ export const ehAdminSaas = cache(async (): Promise<boolean> => {
   const usuario = await getUsuario();
   if (!usuario) return false;
   const supabase = await createClient();
-  const { data } = await supabase.rpc("eh_saas_admin");
+  const { data, error } = await supabase.rpc("eh_saas_admin");
+  // Falha do banco não pode virar "não é administrador" (o admin veria "Página não encontrada").
+  if (error) throw new Error(`Não foi possível conferir o acesso de administrador: ${error.message}`);
   return data === true;
 });
 
