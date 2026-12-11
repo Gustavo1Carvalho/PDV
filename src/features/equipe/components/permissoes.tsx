@@ -20,7 +20,7 @@ export function Permissoes({ descontoMaxOperador, meuPapel }: { descontoMaxOpera
           </li>
         ))}
       </ul>
-      <div className="overflow-x-auto rounded-xl border">
+      <div className="relative overflow-x-auto rounded-xl border">
         <table className="w-full min-w-[34rem] text-sm">
           <caption className="sr-only">O que cada papel pode fazer</caption>
           <thead>

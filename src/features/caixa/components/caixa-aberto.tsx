@@ -149,7 +149,7 @@ function Acerto({ resumo, rotulo }: { resumo: ResumoCaixa; rotulo: string }) {
   const temLitros = resumo.por_funcionario.some((f) => f.abastecimentos > 0);
   return (
     <Bloco titulo={`Acerto por ${rotulo.toLowerCase()}`} descricao="Quanto cada um vendeu neste caixa, por forma de pagamento.">
-      <div className="-mx-1 overflow-x-auto">
+      <div className="relative -mx-1 overflow-x-auto">
         <table className="w-full min-w-[560px] text-sm">
           <thead className="text-left text-xs text-muted-foreground">
             <tr>

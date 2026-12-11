@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRightIcon, CircleCheckIcon, LockOpenIcon, ShoppingCartIcon, TriangleAlertIcon } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/layout/page-header";
@@ -362,9 +361,9 @@ async function PrimeirosPassos({ loja, bemVindo }: { loja: LojaDoUsuario; bemVin
   const [produtos, categorias] = await Promise.all([contar("produtos"), contar("categorias")]);
 
   const passos = [
-    { titulo: "Revise preços e custos do catálogo", texto: "Confira os produtos de exemplo e ajuste para a sua loja.", href: "/produtos", fase: null },
-    { titulo: "Abra o caixa e faça a primeira venda", texto: "Fundo de troco, venda, cupom e fechamento.", href: "/vender", fase: null },
-    { titulo: "Convide sua equipe", texto: `Cada ${SEGMENTO_INFO[loja.segmento].operadorLabel.toLowerCase()} com o próprio acesso.`, href: null, fase: 3 },
+    { titulo: "Revise preços e custos do catálogo", texto: "Confira os produtos de exemplo e ajuste para a sua loja.", href: "/produtos" },
+    { titulo: "Abra o caixa e faça a primeira venda", texto: "Fundo de troco, venda, cupom e fechamento.", href: "/vender" },
+    { titulo: "Convide sua equipe", texto: `Cada ${SEGMENTO_INFO[loja.segmento].operadorLabel.toLowerCase()} com o próprio acesso.`, href: "/configuracoes#equipe" },
   ];
 
   return (
@@ -390,7 +389,7 @@ async function PrimeirosPassos({ loja, bemVindo }: { loja: LojaDoUsuario; bemVin
               <>
                 <span className="flex items-center justify-between gap-2">
                   <span className="num grid size-7 place-items-center rounded-full bg-muted text-xs font-semibold">{i + 1}</span>
-                  {p.fase ? <Badge variant="secondary">Fase {p.fase}</Badge> : <ArrowRightIcon className="size-4 text-muted-foreground" />}
+                  <ArrowRightIcon className="size-4 text-muted-foreground" />
                 </span>
                 <span className="flex flex-col gap-1">
                   <span className="font-medium">{p.titulo}</span>
@@ -401,13 +400,9 @@ async function PrimeirosPassos({ loja, bemVindo }: { loja: LojaDoUsuario; bemVin
             const classe = "flex h-full flex-col gap-4 rounded-2xl border bg-card p-5 shadow-card";
             return (
               <li key={p.titulo}>
-                {p.href ? (
-                  <Link href={p.href} className={`${classe} transition-colors hover:border-foreground/20`}>
-                    {conteudo}
-                  </Link>
-                ) : (
-                  <div className={`${classe} opacity-70`}>{conteudo}</div>
-                )}
+                <Link href={p.href} className={`${classe} transition-colors hover:border-foreground/20`}>
+                  {conteudo}
+                </Link>
               </li>
             );
           })}

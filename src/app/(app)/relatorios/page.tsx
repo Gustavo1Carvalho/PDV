@@ -495,7 +495,7 @@ function Cartao({ titulo, acao, children }: { titulo: string; acao?: React.React
 /** Tabela simples: 1ª coluna é o nome (cabeçalho da linha); as outras, números à direita. */
 function Tabela({ legenda, colunas, linhas, className }: { legenda: string; colunas: string[]; linhas: React.ReactNode[][]; className?: string }) {
   return (
-    <div className={className}>
+    <div className={cn("relative min-w-0 overflow-x-auto", className)}>
       <table className="w-full text-sm">
         <caption className="sr-only">{legenda}</caption>
         <thead>

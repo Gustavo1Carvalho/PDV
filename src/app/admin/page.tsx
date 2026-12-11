@@ -153,7 +153,7 @@ async function Lojas({ searchParams }: PageProps<"/admin">) {
         {lojas.length === 0 ? (
           <p className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">Nenhuma loja aqui.</p>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border bg-card shadow-card">
+          <div className="relative overflow-x-auto rounded-2xl border bg-card shadow-card">
             <table className="w-full min-w-[720px] text-sm">
               <caption className="sr-only">Lojas</caption>
               <thead>

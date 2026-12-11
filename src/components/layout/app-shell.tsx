@@ -18,6 +18,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Kbd } from "@/components/shared/kbd";
 import { Logo, LogoMark } from "@/components/shared/logo";
+import { SuporteProvider } from "@/components/shared/suporte";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { sair } from "@/features/auth/actions";
 import { trocarLoja } from "@/features/lojas/actions";
@@ -63,6 +64,8 @@ export type ShellDados = {
   usuario: { nome: string; email: string; papel: keyof typeof PAPEL_NOME };
   /** administrador do Balcão PDV (link para o painel) */
   admin: boolean;
+  /** WhatsApp comercial do Balcão PDV, para "Avisar o suporte" na tela de erro */
+  suporteWhatsapp?: string | null;
 };
 
 /**
@@ -91,6 +94,7 @@ export function AppShell({
   });
 
   return (
+    <SuporteProvider value={dados.suporteWhatsapp ?? null}>
     <div className="flex min-h-dvh">
       {/* Barra lateral — desktop/tablet horizontal */}
       <aside
@@ -146,6 +150,7 @@ export function AppShell({
 
       <BottomNav pathname={pathname} bloqueada={bloqueada} />
     </div>
+    </SuporteProvider>
   );
 }
 

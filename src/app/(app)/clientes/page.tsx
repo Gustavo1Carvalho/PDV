@@ -68,12 +68,12 @@ async function Clientes({ searchParams }: Pick<PageProps<"/clientes">, "searchPa
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="pl-5">Cliente</TableHead>
+                <TableHead className="pl-3 sm:pl-5">Cliente</TableHead>
                 <TableHead className="hidden md:table-cell">Telefone</TableHead>
                 <TableHead className="hidden lg:table-cell">Última compra a prazo</TableHead>
                 <TableHead className="hidden sm:table-cell text-right">Limite</TableHead>
                 <TableHead className="text-right">Em aberto</TableHead>
-                <TableHead className="w-28 pr-5">
+                <TableHead className="pr-3 sm:w-28 sm:pr-5">
                   <span className="sr-only">Cobrar</span>
                 </TableHead>
               </TableRow>
@@ -135,7 +135,7 @@ function Linha({ c, loja, chavePix }: { c: LinhaCliente; loja: string; chavePix:
   const atrasado = c.saldo > 0 && (c.dias_sem_pagar ?? 0) >= DIAS_ATRASO_FIADO;
   return (
     <TableRow className={cn("relative", !c.ativo && "text-muted-foreground")}>
-      <TableCell className="pl-5">
+      <TableCell className="pl-3 sm:pl-5">
         <Link
           href={`/clientes/${c.id}`}
           className="font-medium outline-none after:absolute after:inset-0 focus-visible:underline"
@@ -166,7 +166,7 @@ function Linha({ c, loja, chavePix }: { c: LinhaCliente; loja: string; chavePix:
           <span className="text-muted-foreground">—</span>
         )}
       </TableCell>
-      <TableCell className="pr-5">
+      <TableCell className="pr-3 sm:pr-5">
         {/* acima do link que cobre a linha toda */}
         <CobrarWhatsapp cliente={c} loja={loja} chavePix={chavePix} compacto className="relative z-10" />
       </TableCell>

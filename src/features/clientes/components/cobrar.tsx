@@ -35,7 +35,9 @@ export function CobrarWhatsapp({
   return (
     <Button asChild variant="outline" size={compacto ? "sm" : "default"} className={className}>
       <a href={href} target="_blank" rel="noopener noreferrer" aria-label={rotulo}>
-        <MessageCircleIcon /> {compacto ? "Cobrar" : "Cobrar pelo WhatsApp"}
+        <MessageCircleIcon />
+        {/* no celular, na lista, fica só o ícone (o nome do botão continua no aria-label) */}
+        {compacto ? <span className="max-sm:sr-only">Cobrar</span> : "Cobrar pelo WhatsApp"}
       </a>
     </Button>
   );

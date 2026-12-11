@@ -125,6 +125,10 @@ test("posto: abastecimentos, tanques e fechamento conferindo", async ({ page }, 
     await page.goto("/vender");
     await expect(page.getByLabel("Fundo de troco")).toHaveValue(brl("R$ 100,00"), { timeout: 20_000 });
     await expect(page.getByText(/ficou na gaveta no último fechamento/)).toBeVisible();
+    // Digitar por cima da sugestão troca o valor (antes juntava: R$ 1.000.050,00).
+    await page.getByLabel("Fundo de troco").click();
+    await page.keyboard.type("5000");
+    await expect(page.getByLabel("Fundo de troco")).toHaveValue(brl("R$ 50,00"));
 
     // ── Painel: resumo de hoje ───────────────────────────────────────────
     await page.goto("/painel");

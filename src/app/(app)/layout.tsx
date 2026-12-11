@@ -32,6 +32,7 @@ async function ShellComDados({ children }: { children: React.ReactNode }) {
     lojas: lojas.map((l) => ({ id: l.id, nome: l.nome, segmentoNome: SEGMENTO_INFO[l.segmento].nome })),
     usuario: { nome, email: usuario.email, papel: loja.papel },
     admin,
+    suporteWhatsapp: situacao.whatsapp ?? null,
   };
   return (
     <AppShell

@@ -210,7 +210,7 @@ function Mensalidades({ d, ctx, hoje }: { d: LojaAdmin; ctx: ContextoAcao; hoje:
       {!d.mensalidades.length ? (
         <p className="py-2 text-sm text-muted-foreground">Nenhuma mensalidade ainda{d.situacao.status === "cortesia" ? " (cortesia)" : ""}.</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[560px] text-sm">
             <caption className="sr-only">Mensalidades da loja</caption>
             <thead>

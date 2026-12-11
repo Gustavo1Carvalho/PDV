@@ -19,7 +19,7 @@ export function HistoricoFechamentos({ fechamentos, rotuloFuncionario }: { fecha
   return (
     <>
       <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>

@@ -74,6 +74,7 @@ async function AcessoEquipe() {
   const [membros, convites] = await Promise.all([listarEquipe(loja.id), dono ? listarConvites(loja.id) : Promise.resolve([])]);
   return (
     <Secao
+      id="equipe"
       titulo="Equipe com acesso ao sistema"
       descricao={dono ? "Convide pelo WhatsApp, escolha o papel de cada um e tire o acesso de quem saiu." : "Quem entra no sistema. Só o dono convida e muda os papéis."}
     >
@@ -138,9 +139,9 @@ async function Balanca() {
   );
 }
 
-function Secao({ titulo, descricao, children }: { titulo: string; descricao: string; children: React.ReactNode }) {
+function Secao({ id, titulo, descricao, children }: { id?: string; titulo: string; descricao: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-card sm:p-6">
+    <section id={id} className="flex min-w-0 scroll-mt-20 flex-col gap-4 rounded-2xl border bg-card p-5 shadow-card sm:p-6">
       <div className="flex flex-col gap-1">
         <h2 className="text-lg font-semibold tracking-tight">{titulo}</h2>
         <p className="text-sm text-muted-foreground">{descricao}</p>
