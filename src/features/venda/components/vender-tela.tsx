@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { MinusIcon, PercentIcon, PlusIcon, ScaleIcon, Trash2Icon, TruckIcon, UserIcon, XIcon } from "lucide-react";
+import { MinusIcon, PercentIcon, PlusIcon, ReceiptTextIcon, ScaleIcon, Trash2Icon, TruckIcon, UserIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -64,7 +64,7 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
   const [camera, setCamera] = useState(false);
   const [codigoNovo, setCodigoNovo] = useState<string | null>(null);
   const [cupom, setCupom] = useState<{ dados: CupomDados; troco: number } | null>(null);
-  /** último cupom desta tela, para mostrar de novo com F8 */
+  /** último cupom desta tela, para mostrar de novo (botão "Último cupom") */
   const [ultimoCupom, setUltimoCupom] = useState<CupomDados | null>(null);
   const [enviando, startEnvio] = useTransition();
   const [erroVenda, setErroVenda] = useState<string | null>(null);
@@ -219,13 +219,10 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
   useHotkey("F2", () => focarBusca());
   useHotkey("F4", () => !algumDialogo && abrirPagamento());
   useHotkey("Escape", () => !algumDialogo && venda.linhas.length > 0 && setCancelando(true));
-  useHotkey("F6", () => !algumDialogo && setClienteAberto(true));
-  useHotkey("F7", () => !algumDialogo && venda.linhas.length > 0 && setDescontoAberto(true));
-  useHotkey("F8", () => {
-    if (algumDialogo) return;
-    if (ultimoCupom) setCupom({ dados: ultimoCupom, troco: 0 });
-    else toast("Nenhuma venda feita nesta tela ainda.");
-  });
+  // Só F2, F4 e F8: no Chrome e no Edge, F1, F3, F5, F6, F7, F9, F10, F11 e F12
+  // são do navegador (ajuda, localizar, recarregar, barra de endereço,
+  // navegação por cursor, leitor imersivo…). Todo atalho tem botão na tela.
+  useHotkey("F8", () => !algumDialogo && !venda.cliente && setClienteAberto(true));
 
   // + / − mudam a quantidade do último item; Delete tira o último item.
   // Só com a busca vazia (ou fora de um campo), para não atrapalhar a digitação.
@@ -286,12 +283,17 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
           </span>
         ) : (
           <Button variant="outline" size="sm" onClick={() => setClienteAberto(true)}>
-            <UserIcon /> Cliente
+            <UserIcon /> Cliente <Kbd className="pointer-coarse:hidden">F8</Kbd>
           </Button>
         )}
         <Button variant="outline" size="sm" onClick={() => setDescontoAberto(true)} disabled={!venda.linhas.length}>
           <PercentIcon /> {t.desconto ? `Desconto ${formatBRL(t.desconto)}` : "Desconto"}
         </Button>
+        {ultimoCupom && (
+          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setCupom({ dados: ultimoCupom, troco: 0 })}>
+            <ReceiptTextIcon /> Último cupom
+          </Button>
+        )}
         {ehDistribuidora && (
           <label className="flex h-8 items-center gap-2 rounded-lg border px-2.5 text-sm pointer-coarse:h-11">
             <TruckIcon className="size-4 text-muted-foreground" /> Entrega
@@ -487,11 +489,11 @@ export function VenderTela({ config, catalogo }: { config: ConfigVenda; catalogo
 function LegendaAtalhos() {
   const atalhos: [string, string][] = [
     ["F2", "buscar"],
-    ["F6", "cliente"],
-    ["F7", "desconto"],
-    ["F8", "último cupom"],
+    ["F4", "pagar"],
+    ["F8", "cliente"],
     ["+ −", "quantidade"],
     ["Del", "tira o último"],
+    ["Esc", "cancelar"],
   ];
   return (
     <p className="-mt-1 hidden flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground lg:flex pointer-coarse:hidden" aria-label="Atalhos do teclado">

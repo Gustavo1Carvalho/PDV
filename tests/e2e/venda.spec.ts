@@ -135,6 +135,10 @@ test("venda completa no comércio, do caixa ao fechamento", async ({ page }, inf
     await expect(page.getByRole("radio", { name: "Dinheiro" })).toHaveAttribute("aria-checked", "true");
     await expect(page.getByLabel("Valor recebido")).toBeFocused();
     await expect(page.getByLabel("Valor em dinheiro")).toBeHidden(); // só aparece ao dividir
+    // Dentro do campo, o número é valor: não troca a forma de pagamento.
+    await page.keyboard.type("1");
+    await expect(page.getByLabel("Valor recebido")).toHaveValue(brl("R$ 0,01"));
+    await expect(page.getByRole("radio", { name: "Dinheiro" })).toHaveAttribute("aria-checked", "true");
     await page.getByRole("group", { name: "Notas recebidas" }).getByRole("button", { name: brl("R$ 100") }).click();
     await expect(page.getByRole("status").filter({ hasText: "Troco" })).toContainText(brl("R$ 50,07"));
     await page.keyboard.press("Enter");
@@ -146,12 +150,25 @@ test("venda completa no comércio, do caixa ao fechamento", async ({ page }, inf
     await expect(page.getByRole("heading", { name: "Venda nº 1 finalizada" })).toBeHidden();
     await expect(page.getByText("Carrinho vazio")).toBeVisible();
 
-    // F8 mostra de novo o último cupom
-    await page.keyboard.press("F8");
+    // "Último cupom" mostra de novo o cupom (botão, sem tecla de função)
+    await page.getByRole("button", { name: "Último cupom" }).click();
     await expect(page.getByRole("heading", { name: "Venda nº 1 finalizada" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Nova venda/ })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "Venda nº 1 finalizada" })).toBeHidden();
+
+    // F8 abre o cliente; Esc fecha sem mexer na venda
+    await page.keyboard.press("F8");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+
+    // Números digitados na busca só buscam: nada de pagamento ou atalho
+    await busca.fill("");
+    await busca.pressSequentially("12345");
+    await expect(busca).toHaveValue("12345");
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await busca.fill("");
 
     // ── Queda de internet: não perde e não duplica ────────────────────────
     await busca.fill("café");

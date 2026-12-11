@@ -229,7 +229,7 @@ export function CupomDialog({ cupom, troco, onNovaVenda }: { cupom: CupomDados |
   const imprimir = () => imprimirCupom(impressora.largura);
 
   // Cursor em "Nova venda" sempre que um cupom aparece (Enter começa a próxima venda),
-  // inclusive quando ele é aberto de novo pelo F8.
+  // inclusive quando ele é aberto de novo pelo botão "Último cupom".
   useEffect(() => {
     if (!cupom) return;
     const id = requestAnimationFrame(() => botaoNova.current?.focus());
