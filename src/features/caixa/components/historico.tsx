@@ -18,8 +18,32 @@ export function HistoricoFechamentos({ fechamentos, rotuloFuncionario }: { fecha
 
   return (
     <>
-      <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
-        <div className="relative overflow-x-auto">
+      <div className="@container overflow-hidden rounded-2xl border bg-card shadow-card">
+        {/* Pouco espaço (celular, tablet em pé): um cartão por caixa fechado. */}
+        <ul className="divide-y @2xl:hidden" aria-label="Caixas fechados">
+          {fechamentos.map((c) => (
+            <li key={c.id}>
+              <button
+                type="button"
+                className="flex w-full items-center gap-3 px-4 py-3 text-left outline-none focus-visible:bg-muted"
+                aria-label={`Ver o caixa nº ${c.numero}`}
+                onClick={() => setAberto(c)}
+              >
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="font-medium">
+                    Caixa nº <span className="num">{c.numero}</span> · {c.operador}
+                  </span>
+                  <span className="num text-xs text-muted-foreground">
+                    {c.fechado_em ? formatDataHora(c.fechado_em) : "—"} · vendeu {formatBRL(c.resumo?.total_vendido ?? 0)}
+                  </span>
+                </span>
+                <Diferenca valor={c.diferenca_centavos} />
+                <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="relative overflow-x-auto @max-2xl:hidden">
           <Table>
             <TableHeader>
               <TableRow>

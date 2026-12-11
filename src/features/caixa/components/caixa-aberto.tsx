@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/shared/currency-input";
+import { ValorAjustavel } from "@/components/shared/valor-ajustavel";
 import { ariaCampo, Field, FormAlert, SubmitButton, useErrosDeCampo } from "@/components/shared/form";
 import { Money } from "@/components/shared/money";
 import { formatDiaHora, formatHora } from "@/lib/format";
@@ -59,7 +60,8 @@ export function CaixaAberto({
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      {/* 3 cartões lado a lado só com espaço; no tablet em pé ficam 2 por linha. */}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <Cartao rotulo="Dinheiro na gaveta (esperado)" destaque>
           {formatBRL(resumo.dinheiro_esperado)}
         </Cartao>
@@ -124,9 +126,9 @@ export function CaixaAberto({
 
 function Cartao({ rotulo, nota, destaque, children }: { rotulo: string; nota?: string; destaque?: boolean; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-card">
+    <div className="@container flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-4 shadow-card">
       <span className="text-[13px] text-muted-foreground">{rotulo}</span>
-      <span className={`num leading-none font-semibold tracking-tight ${destaque ? "text-3xl" : "text-2xl"}`}>{children}</span>
+      <ValorAjustavel max={destaque ? "1.875rem" : "1.5rem"}>{children}</ValorAjustavel>
       {nota && <span className="text-xs text-muted-foreground">{nota}</span>}
     </div>
   );

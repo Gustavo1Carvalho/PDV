@@ -294,8 +294,29 @@ export function ProdutosGestao({
             </div>
           )
         ) : (
-          <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
-            <div className="relative overflow-x-auto">
+          <div className="@container overflow-hidden rounded-2xl border bg-card shadow-card">
+            {/* Pouco espaço (celular, tablet em pé): um cartão por produto. */}
+            <div className="@2xl:hidden">
+              {grupos.map((g) => (
+                <section key={g.nome} aria-label={g.nome}>
+                  <h3 className="border-b bg-muted/50 px-4 py-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">{g.nome}</h3>
+                  <ul className="divide-y border-b last:border-b-0">
+                    {g.itens.map((p) => (
+                      <CartaoProduto
+                        key={p.id}
+                        p={p}
+                        veCusto={veCusto}
+                        podeEditar={podeEditar}
+                        onEditar={() => setEditando(p)}
+                        onMovimento={(tipo) => setMovimento({ tipo, produto: p })}
+                        onHistorico={() => setHistorico(p)}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+            <div className="relative overflow-x-auto @max-2xl:hidden">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -402,9 +423,7 @@ function LinhaProduto({
   onMovimento: (t: TipoMovimento) => void;
   onHistorico: () => void;
 }) {
-  const s = situacao(p);
   const m = p.custo !== null ? margem(p.preco, p.custo) : null;
-  const mexeEstoque = s !== "combustivel" && s !== "sem_controle";
 
   return (
     <TableRow className={cn(!p.ativo && "opacity-60")}>
@@ -431,40 +450,10 @@ function LinhaProduto({
         </span>
       </TableCell>
       <TableCell className="text-right">
-        <span className="num flex flex-col items-end">
-          <span className="font-medium">
-            {formatBRL(p.preco)}
-            {p.unidade !== "UN" && (
-              <span className="text-xs font-normal text-muted-foreground">
-                /{p.unidade === "KG" ? "kg" : "L"}
-              </span>
-            )}
-          </span>
-          {p.unidadesCaixa && p.precoCaixa !== null && (
-            <span className="text-xs text-muted-foreground">
-              cx {p.unidadesCaixa} un · {formatBRL(p.precoCaixa)}
-            </span>
-          )}
-        </span>
+        <PrecoProduto p={p} />
       </TableCell>
       <TableCell className="text-right">
-        {s === "combustivel" ? (
-          <span className="text-xs text-muted-foreground">nos tanques</span>
-        ) : s === "sem_controle" ? (
-          <span className="text-xs text-muted-foreground">não controla</span>
-        ) : s === "nao_contado" ? (
-          <span className="text-xs text-muted-foreground">não contado</span>
-        ) : (
-          <span
-            className={cn(
-              "num rounded-md px-1.5 py-0.5 text-sm",
-              s === "baixo" && "bg-warning-soft font-medium text-warning",
-              s === "zerado" && "bg-negative-soft font-medium text-negative",
-            )}
-          >
-            {formatQuantidade(p.estoque, p.unidade)}
-          </span>
-        )}
+        <EstoqueProduto p={p} />
       </TableCell>
       {veCusto && (
         <TableCell className="num text-right text-muted-foreground">
@@ -484,46 +473,156 @@ function LinhaProduto({
       )}
       {podeEditar && (
         <TableCell className="pr-3">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Ações de ${p.nome}`}
-              >
-                <MoreHorizontalIcon />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuItem onSelect={onEditar}>
-                <PencilIcon /> Editar produto
-              </DropdownMenuItem>
-              {mexeEstoque && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => onMovimento("entrada")}>
-                    <ArrowDownToLineIcon /> Entrada de mercadoria
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => onMovimento("contagem")}>
-                    <ClipboardListIcon /> Contagem
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => onMovimento("ajuste")}>
-                    <SlidersHorizontalIcon /> Ajuste (perda, quebra…)
-                  </DropdownMenuItem>
-                </>
-              )}
-              {s !== "sem_controle" && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={onHistorico}>
-                    <HistoryIcon /> Histórico
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <MenuProduto p={p} onEditar={onEditar} onMovimento={onMovimento} onHistorico={onHistorico} />
         </TableCell>
       )}
     </TableRow>
+  );
+}
+
+function PrecoProduto({ p }: { p: ProdutoGestao }) {
+  return (
+    <span className="num flex flex-col items-end">
+      <span className="font-medium">
+        {formatBRL(p.preco)}
+        {p.unidade !== "UN" && (
+          <span className="text-xs font-normal text-muted-foreground">
+            /{p.unidade === "KG" ? "kg" : "L"}
+          </span>
+        )}
+      </span>
+      {p.unidadesCaixa && p.precoCaixa !== null && (
+        <span className="text-xs text-muted-foreground">
+          cx {p.unidadesCaixa} un · {formatBRL(p.precoCaixa)}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function EstoqueProduto({ p }: { p: ProdutoGestao }) {
+  const s = situacao(p);
+  return (
+    <>
+      {s === "combustivel" ? (
+        <span className="text-xs text-muted-foreground">nos tanques</span>
+      ) : s === "sem_controle" ? (
+        <span className="text-xs text-muted-foreground">não controla</span>
+      ) : s === "nao_contado" ? (
+        <span className="text-xs text-muted-foreground">não contado</span>
+      ) : (
+        <span
+          className={cn(
+            "num rounded-md px-1.5 py-0.5 text-sm",
+            s === "baixo" && "bg-warning-soft font-medium text-warning",
+            s === "zerado" && "bg-negative-soft font-medium text-negative",
+          )}
+        >
+          {formatQuantidade(p.estoque, p.unidade)}
+        </span>
+      )}
+    </>
+  );
+}
+
+function MenuProduto({
+  p,
+  onEditar,
+  onMovimento,
+  onHistorico,
+}: {
+  p: ProdutoGestao;
+  onEditar: () => void;
+  onMovimento: (t: TipoMovimento) => void;
+  onHistorico: () => void;
+}) {
+  const s = situacao(p);
+  const mexeEstoque = s !== "combustivel" && s !== "sem_controle";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Ações de ${p.nome}`}
+        >
+          <MoreHorizontalIcon />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuItem onSelect={onEditar}>
+          <PencilIcon /> Editar produto
+        </DropdownMenuItem>
+        {mexeEstoque && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => onMovimento("entrada")}>
+              <ArrowDownToLineIcon /> Entrada de mercadoria
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onMovimento("contagem")}>
+              <ClipboardListIcon /> Contagem
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onMovimento("ajuste")}>
+              <SlidersHorizontalIcon /> Ajuste (perda, quebra…)
+            </DropdownMenuItem>
+          </>
+        )}
+        {s !== "sem_controle" && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={onHistorico}>
+              <HistoryIcon /> Histórico
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Cartão do produto no celular: nome e preço em destaque, estoque visível, ações no "…". */
+function CartaoProduto({
+  p,
+  veCusto,
+  podeEditar,
+  onEditar,
+  onMovimento,
+  onHistorico,
+}: {
+  p: ProdutoGestao;
+  veCusto: boolean;
+  podeEditar: boolean;
+  onEditar: () => void;
+  onMovimento: (t: TipoMovimento) => void;
+  onHistorico: () => void;
+}) {
+  const m = p.custo !== null ? margem(p.preco, p.custo) : null;
+  return (
+    <li className={cn("flex items-start gap-3 px-4 py-3", !p.ativo && "opacity-60")}>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className="font-medium">{p.nome}</span>
+          {p.combustivel && <Badge variant="outline">Combustível</Badge>}
+          {!p.ativo && <Badge variant="secondary">Inativo</Badge>}
+          {p.exemplo && <Badge variant="secondary">exemplo</Badge>}
+        </span>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <span className="text-muted-foreground">Estoque</span>
+          <EstoqueProduto p={p} />
+        </span>
+        {veCusto && (
+          <span className="num text-xs text-muted-foreground">
+            custo {p.custo === null ? "—" : formatBRL(p.custo)} · margem{" "}
+            <span className={cn(m !== null && m < 0 && "text-negative")}>{m === null ? "—" : formatPercent(m)}</span>
+          </span>
+        )}
+      </div>
+      <div className="flex shrink-0 items-start gap-1">
+        <span className="pt-0.5 text-right text-base">
+          <PrecoProduto p={p} />
+        </span>
+        {podeEditar && <MenuProduto p={p} onEditar={onEditar} onMovimento={onMovimento} onHistorico={onHistorico} />}
+      </div>
+    </li>
   );
 }

@@ -64,8 +64,14 @@ async function Clientes({ searchParams }: Pick<PageProps<"/clientes">, "searchPa
       </div>
 
       {lista.linhas.length ? (
-        <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
-          <Table>
+        <div className="@container overflow-hidden rounded-2xl border bg-card shadow-card">
+          {/* Pouco espaço (celular, tablet em pé): um cartão por cliente. Do tablet deitado para cima: tabela. */}
+          <ul className="divide-y @2xl:hidden" aria-label="Clientes">
+            {lista.linhas.map((c) => (
+              <CartaoCliente key={c.id} c={c} loja={loja.nome} chavePix={chavePix} />
+            ))}
+          </ul>
+          <Table className="@max-2xl:hidden">
             <TableHeader>
               <TableRow>
                 <TableHead className="pl-3 sm:pl-5">Cliente</TableHead>
@@ -128,6 +134,44 @@ async function Clientes({ searchParams }: Pick<PageProps<"/clientes">, "searchPa
         </div>
       )}
     </>
+  );
+}
+
+function CartaoCliente({ c, loja, chavePix }: { c: LinhaCliente; loja: string; chavePix: string | null }) {
+  const atrasado = c.saldo > 0 && (c.dias_sem_pagar ?? 0) >= DIAS_ATRASO_FIADO;
+  return (
+    <li className={cn("relative flex flex-col gap-3 px-4 py-3.5", !c.ativo && "text-muted-foreground")}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <Link
+            href={`/clientes/${c.id}`}
+            className="truncate text-base font-medium outline-none after:absolute after:inset-0 focus-visible:underline"
+            aria-label={`Cliente ${c.nome}${c.saldo > 0 ? `, deve ${formatBRL(c.saldo)}` : ""}`}
+          >
+            {c.nome}
+          </Link>
+          <span className="num text-sm text-muted-foreground">
+            {c.telefone ? formatarTelefone(c.telefone) : "sem telefone"}
+            {!c.ativo && " · inativo"}
+          </span>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-0.5 text-right">
+          {c.saldo > 0 ? (
+            <>
+              <Money value={c.saldo} className="text-lg font-semibold" />
+              {atrasado && <span className="rounded-md bg-warning-soft px-1.5 text-xs font-medium text-warning">{c.dias_sem_pagar} dias sem pagar</span>}
+              {c.limite != null && c.saldo > c.limite && <span className="text-xs font-medium text-warning">acima do limite</span>}
+            </>
+          ) : c.saldo < 0 ? (
+            <span className="text-xs text-muted-foreground">crédito de {formatBRL(-c.saldo)}</span>
+          ) : (
+            <span className="text-sm text-muted-foreground">em dia</span>
+          )}
+        </div>
+      </div>
+      {/* acima do link que cobre o cartão todo */}
+      {c.saldo > 0 && <CobrarWhatsapp cliente={c} loja={loja} chavePix={chavePix} className="relative z-10 w-full" />}
+    </li>
   );
 }
 

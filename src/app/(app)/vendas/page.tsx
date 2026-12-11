@@ -59,8 +59,43 @@ async function Vendas({ searchParams }: Pick<PageProps<"/vendas">, "searchParams
       </div>
 
       {lista.linhas.length ? (
-        <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
-          <Table>
+        <div className="@container overflow-hidden rounded-2xl border bg-card shadow-card">
+          {/* Pouco espaço (celular, tablet em pé): um cartão por venda. */}
+          <ul className="divide-y @2xl:hidden" aria-label="Vendas">
+            {lista.linhas.map((v) => {
+              const cancelada = v.status === "cancelada";
+              return (
+                <li key={v.venda_id} className={cn("relative flex items-start justify-between gap-3 px-4 py-3", cancelada && "text-muted-foreground")}>
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/vendas/${v.venda_id}`}
+                        className="num font-medium outline-none after:absolute after:inset-0 focus-visible:underline"
+                        aria-label={`Venda nº ${v.numero}${cancelada ? ", cancelada" : ""}`}
+                      >
+                        Nº {v.numero}
+                      </Link>
+                      <span className="num text-sm text-muted-foreground">{umDia ? formatHora(v.criada_em) : formatDiaHora(v.criada_em)}</span>
+                      {cancelada && (
+                        <Badge variant="outline" className="border-negative/40 text-negative">
+                          Cancelada
+                        </Badge>
+                      )}
+                    </span>
+                    <span className="text-sm">{v.formas.map((f) => FORMA_NOME[f]).join(" + ") || "—"}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {v.itens} {v.itens === 1 ? "item" : "itens"}
+                      {v.cliente && ` · ${v.cliente}`}
+                      {gerente && ` · ${v.operador}`}
+                      {v.entrega && " · entrega"}
+                    </span>
+                  </div>
+                  <Money value={v.total} className={cn("shrink-0 text-base font-semibold", cancelada && "line-through decoration-1")} />
+                </li>
+              );
+            })}
+          </ul>
+          <Table className="@max-2xl:hidden">
             <TableHeader>
               <TableRow>
                 <TableHead className="pl-5">Venda</TableHead>
