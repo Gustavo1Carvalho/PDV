@@ -18,7 +18,8 @@
     "db:types": "node scripts/supabase.mjs types testes",
     "postinstall": "node scripts/copiar-wasm.mjs",
     "db:demo": "node --env-file=.env.teste.local scripts/demo.mjs",
-    "demo:hoje:producao": "node --env-file=.env.local scripts/demo.mjs --hoje --producao"
+    "demo:hoje:producao": "node --env-file=.env.local scripts/demo.mjs --hoje --producao",
+    "videos": "node scripts/videos/gravar.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -48,6 +49,8 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "ffmpeg-static": "^5.3.0",
+    "msedge-tts": "^2.1.1",
     "supabase": "^3.4.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5",

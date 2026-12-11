@@ -52,3 +52,7 @@ next-env.d.ts
 
 # cópia gerada no postinstall (scripts/copiar-wasm.mjs)
 /public/vendor/
+
+# vídeos gerados pelo npm run videos
+/videos/
+/analise-telas/
